@@ -1,0 +1,6 @@
+.DS_Store
+*.log
+.claude-plugin/types/
+mac/Clawd-Figur.app/
+windows/bin/
+windows/obj/
