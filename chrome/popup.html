@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pixel-Figur</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { width: 220px; margin: 12px; font: 14px system-ui, sans-serif; }
+      label { display: flex; justify-content: space-between; margin-bottom: 12px; }
+      div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      button { font: inherit; padding: 6px; }
+      [data-pose='demo'] { grid-column: 1 / -1; }
+      p { margin: 10px 0 0; }
+    </style>
+  </head>
+  <body>
+    <label>Figur zeigen <input id="shown" type="checkbox" /></label>
+    <div>
+      <button data-pose="demo">Alle Posen zeigen</button>
+      <button data-pose="idle">Warten</button>
+      <button data-pose="asleep">Schlafen</button>
+      <button data-pose="work">Tippen</button>
+      <button data-pose="cheer">Jubeln</button>
+      <button data-pose="shock">Erschrecken</button>
+      <button data-pose="wave">Winken</button>
+      <button data-pose="spent">Erschöpft</button>
+      <button data-pose="vacuum">Saugen</button>
+    </div>
+    <p id="note" role="status"></p>
+    <script src="popup.js"></script>
+  </body>
+</html>
