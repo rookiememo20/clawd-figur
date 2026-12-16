@@ -2,7 +2,9 @@
 
 Eine kleine Pixel-Figur, die auf dem Eingabefeld von Claude sitzt und zeigt, was Claude gerade macht.
 
-![Clawd in allen acht Posen](vorschau.gif)
+![Clawd sitzt auf dem Eingabefeld, tippt, winkt, jubelt und schläft ein](beispiel.gif)
+
+*Nachgestellte Ansicht, das echte Claude-Fenster sieht etwas anders aus.*
 
 > Inoffizielles Fan-Projekt, nicht von Anthropic. Clawd und Claude gehören Anthropic.
 
@@ -15,6 +17,8 @@ Eine kleine Pixel-Figur, die auf dem Eingabefeld von Claude sitzt und zeigt, was
 | Claude braucht deine Erlaubnis | winkt |
 | Nutzung aufgebraucht | ist erschöpft und schüttelt den Kopf |
 | Sitzung wird komprimiert | saugt alles mit einem Staubsauger auf |
+
+![Clawd in allen acht Posen](vorschau.gif)
 
 ## Herunterladen
 
