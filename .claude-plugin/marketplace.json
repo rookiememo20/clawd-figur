@@ -1,0 +1,11 @@
+{
+  "name": "clawd-figur",
+  "owner": { "name": "rookiememo20" },
+  "plugins": [
+    {
+      "name": "knolle",
+      "source": "./code-mod",
+      "description": "Clawd als kleine Pixel-Figur auf dem Eingabefeld, die zeigt, was Claude gerade macht"
+    }
+  ]
+}
