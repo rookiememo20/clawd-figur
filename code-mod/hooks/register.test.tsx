@@ -133,7 +133,7 @@ test('the demo walks every pose and ends', async ($, on) => {
 test('an unknown pose is named', async ($, on) => {
   await start($, on)
   const ran = await $.command.run({ ...command, args: 'tanzen' })
-  expect(ran.text).toMatch(/Möglich/)
+  expect(ran.text).toMatch(/Also possible/)
 })
 
 test('a question moves him to the band, a pose by command does not', async ($, on) => {
@@ -171,6 +171,8 @@ test('he changes clothes by command, and keeps them', async ($, on) => {
   for (const [word, name, color] of [
     ['mathe', 'mathe', '#17171c'],
     ['Mechanik', 'mechanik', '#23262d'],
+    ['math', 'mathe', '#17171c'],
+    ['mechanic', 'mechanik', '#23262d'],
     ['van gogh', 'gogh', '#2f5fc4'],
     ['gogh', 'gogh', '#2f5fc4'],
     ['code', 'code', '#3be57f'],
@@ -180,6 +182,19 @@ test('he changes clothes by command, and keeps them', async ($, on) => {
     expect(kept.get('costume')).toBe(name)
     expect(JSON.stringify(await ui.drawn({ in: 'clawd' })).includes(color)).toBe(true)
   }
+})
+
+test('he answers in the language he is spoken to', async ($, on) => {
+  const { mood } = await start($, on)
+  const say = async (args: string) => (await $.command.run({ ...command, args })).text
+  expect(await say('math')).toBe('Clawd has changed clothes.')
+  expect(await say('mathe')).toBe('Clawd hat sich umgezogen.')
+  expect(await say('hide')).toMatch(/is gone/)
+  expect(await say('weg')).toMatch(/ist weg/)
+  expect(await say('wave')).toMatch(/is here/)
+  expect(await mood()).toBe('wave')
+  expect(await say('erschöpft')).toMatch(/ist da/)
+  expect(await mood()).toBe('spent')
 })
 
 test('he still wears what he wore last time', async ($, on) => {

@@ -36,7 +36,17 @@ const FACES: Record<Mood, string> = {
   spent: '(=_=) ...',
   vacuum: '(o_o)_/=',
 }
-const WORDS: Record<string, Mood> = {
+const ENGLISH: Record<string, Mood> = {
+  wait: 'idle',
+  sleep: 'asleep',
+  type: 'work',
+  cheer: 'cheer',
+  startle: 'shock',
+  wave: 'wave',
+  tired: 'spent',
+  vacuum: 'vacuum',
+}
+const GERMAN: Record<string, Mood> = {
   warten: 'idle',
   schlafen: 'asleep',
   tippen: 'work',
@@ -49,10 +59,14 @@ const WORDS: Record<string, Mood> = {
 
 const COSTUMES: Record<string, CostumeName> = {
   original: 'original',
-  mathe: 'mathe',
-  mechanik: 'mechanik',
+  math: 'mathe',
+  mechanic: 'mechanik',
   'van gogh': 'gogh',
   code: 'code',
+}
+const GERMAN_COSTUMES: Record<string, CostumeName> = {
+  mathe: 'mathe',
+  mechanik: 'mechanik',
 }
 const STORED = 'costume'
 
@@ -177,8 +191,8 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'knolle',
-      description: 'Clawd zeigen, umziehen oder eine Pose testen',
-      argumentHint: `[demo|weg|${[...Object.keys(COSTUMES), ...Object.keys(WORDS)].join('|')}]`,
+      description: 'Show Clawd, change his costume or try a pose',
+      argumentHint: `[demo|hide|${[...Object.keys(COSTUMES), ...Object.keys(ENGLISH)].join('|')}]`,
       immediate: true,
     })
     // A store that fails must cost him his clothes only.
@@ -261,8 +275,15 @@ export const register: Register = on => {
 
   on('command.run', { command: 'knolle' }, async ($, e) => {
     const word = e.args.trim().toLowerCase().replace('oe', 'ö')
-    const mood = WORDS[word]
-    const wanted = COSTUMES[word.replace(/^(van)?[ -]*gogh$/, 'van gogh')]
+    const mood = ENGLISH[word] ?? GERMAN[word]
+    const wanted =
+      COSTUMES[word.replace(/^(van)?[ -]*gogh$/, 'van gogh')] ??
+      GERMAN_COSTUMES[word]
+    // He answers in the language he is spoken to.
+    const isGerman =
+      word === 'weg' || word in GERMAN || word in GERMAN_COSTUMES
+    const local = (english: string, german: string): string =>
+      isGerman ? german : english
     if (wanted !== undefined) {
       await update($, costume, () => wanted)
       await update($, isClosed, () => false)
@@ -273,18 +294,26 @@ export const register: Register = on => {
 
       return {
         text: isKept
-          ? 'Clawd hat sich umgezogen.'
-          : 'Clawd hat sich umgezogen, aber nur für diese Sitzung: Das Speichern ging nicht.',
+          ? local('Clawd has changed clothes.', 'Clawd hat sich umgezogen.')
+          : local(
+              'Clawd has changed clothes, but only for this session: saving did not work.',
+              'Clawd hat sich umgezogen, aber nur für diese Sitzung: Das Speichern ging nicht.',
+            ),
       }
     }
-    if (word === 'weg') {
+    if (word === 'weg' || word === 'hide') {
       await update($, isClosed, () => true)
 
-      return { text: 'Clawd ist weg. Mit /knolle kommt er zurück.' }
+      return {
+        text: local(
+          'Clawd is gone. /knolle brings him back.',
+          'Clawd ist weg. Mit /knolle kommt er zurück.',
+        ),
+      }
     }
     if (word !== '' && word !== 'demo' && mood === undefined) {
       return {
-        text: `Das kennt Clawd nicht. Kostüme: ${Object.keys(COSTUMES).join(', ')}. Möglich sind auch: demo, weg, ${Object.keys(WORDS).join(', ')}.`,
+        text: `Clawd does not know that. Costumes: ${Object.keys(COSTUMES).join(', ')}. Also possible: demo, hide, ${Object.keys(ENGLISH).join(', ')}.`,
       }
     }
 
@@ -295,8 +324,11 @@ export const register: Register = on => {
     return {
       text:
         word === 'demo'
-          ? 'Clawd zeigt alle Posen, rechts über dem Eingabefeld.'
-          : 'Clawd ist da, rechts über dem Eingabefeld.',
+          ? 'Clawd shows all his poses, above the right end of the message box.'
+          : local(
+              'Clawd is here, above the right end of the message box.',
+              'Clawd ist da, rechts über dem Eingabefeld.',
+            ),
     }
   })
 
