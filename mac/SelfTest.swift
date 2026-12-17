@@ -87,6 +87,10 @@ func selfTest() {
     if got != want { failed += 1 }
     print(got == want ? "ok  " : "FAIL", what)
   }
+  check("neuere Version", Update.isNewer("0.10.0", than: "0.9.1"), true)
+  check("gleiche Version", Update.isNewer("0.5.0", than: "0.5.0"), false)
+  check("Versionsliste", Update.parse(Data(#"{"mac":{"version":"0.6.0"}}"#.utf8)) == "0.6.0", true)
+  check("kaputte Versionsliste", Update.parse(Data("404".utf8)) == nil, true)
   check("ohne Freigabe nirgends", place.isChat(at: 1), false)
   place.see("/chat/a", at: 10)
   check("im Chat sichtbar", place.isChat(at: 10), true)

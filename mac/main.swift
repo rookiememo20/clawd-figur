@@ -185,6 +185,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     add(menu, "Beim Anmelden starten", #selector(login)).state =
       SMAppService.mainApp.status == .enabled ? .on : .off
     menu.addItem(.separator())
+    add(menu, "Nach Update suchen", #selector(update))
     add(menu, "Beenden", #selector(quit))
   }
 
@@ -211,6 +212,29 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   @objc private func demo() {
     isHidden = false
     brain.pose(Mood.allCases)
+  }
+  /// Asks GitHub, and only now: nothing goes out unless the person asks for it.
+  @objc private func update() {
+    Update.find { found in
+      let mine = Update.mine
+      let alert = NSAlert()
+      if let found, Update.isNewer(found, than: mine) {
+        alert.messageText = "Clawd \(found) ist da"
+        alert.informativeText =
+          "Du hast \(mine). Nach dem Austauschen musst du Clawd in den Bedienungshilfen neu freigeben."
+      } else if found != nil {
+        alert.messageText = "Du hast schon die neueste Version"
+        alert.informativeText = "Version \(mine)"
+      } else {
+        alert.messageText = "Ich konnte nicht nachsehen"
+        alert.informativeText = "Prüfe deine Internetverbindung oder sieh auf GitHub nach."
+      }
+      let isCurrent = found.map { !Update.isNewer($0, than: mine) } ?? false
+      if !isCurrent { alert.addButton(withTitle: "Auf GitHub ansehen") }
+      alert.addButton(withTitle: isCurrent ? "OK" : "Später")
+      NSApp.activate(ignoringOtherApps: true)
+      if alert.runModal() == .alertFirstButtonReturn && !isCurrent { NSWorkspace.shared.open(Update.page) }
+    }
   }
   @objc private func trust() { Looker.askForTrust() }
   @objc private func login() {
