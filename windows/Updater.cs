@@ -13,7 +13,8 @@ using System.Text.RegularExpressions;
 /// </summary>
 public sealed class Updater
 {
-    public const string Page = "https://github.com/rookiememo20/clawd-figur#herunterladen";
+    public static readonly string Page = "https://github.com/rookiememo20/clawd-figur"
+        + Local.Of("#download", "/blob/main/README.de.md#herunterladen");
     const string Root = "https://raw.githubusercontent.com/rookiememo20/clawd-figur/main/downloads/";
     const string Folder = "Clawd-Windows/", Program = "Clawd-Figur.exe";
     const int Most = 50 * 1024 * 1024;

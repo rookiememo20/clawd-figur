@@ -33,7 +33,7 @@ static class Program
             Application.SetCompatibleTextRenderingDefault(false);
             if (!isFirst)
             {
-                MessageBox.Show("Clawd-Figur läuft schon. Für eine neue Version zuerst im Menü neben der Uhr \"Beenden\" wählen.",
+                MessageBox.Show(Local.Of("Clawd is already running. To use a new version, first choose \"Quit\" in his menu beside the clock.", "Clawd-Figur läuft schon. Für eine neue Version zuerst im Menü neben der Uhr \"Beenden\" wählen."),
                     "Clawd-Figur", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -206,7 +206,7 @@ sealed class Figure : Form
         var ticket = pace.Start(Now, out isLost);
         if (ticket == 0) return;
         // The old one still hangs in a window that does not answer.
-        if (isLost) looker = new Looker { LastError = "Fenster antwortet nicht" };
+        if (isLost) looker = new Looker { LastError = Local.Of("Window does not answer", "Fenster antwortet nicht") };
         var eyes = looker;
         var size = scale;
         var start = Now;
@@ -267,15 +267,15 @@ sealed class Figure : Form
     {
         if (hasWarned) return;
         hasWarned = true;
-        Say("Ich kann das Claude-Fenster nicht lesen. Rechtsklick auf mein Symbol, dann \"Diagnose kopieren\".");
+        Say(Local.Of("I cannot read the Claude window. Right-click my icon, then choose \"Copy diagnostics\".", "Ich kann das Claude-Fenster nicht lesen. Rechtsklick auf mein Symbol, dann \"Diagnose kopieren\"."));
     }
 
     /// <summary>The last kinds of pages, as a report is often pasted from another one.</summary>
     void Remember(Sight found)
     {
-        var what = found == null ? "nicht lesbar"
-            : (found.Page == null ? "?" : "/" + Looker.First(found.Page) + Words.KindOf(found.Page)) + (found.HasCorner ? " mit Feld" : " ohne Feld")
-                + (found.IsAway ? ", läuft woanders" : "");
+        var what = found == null ? Local.Of("not readable", "nicht lesbar")
+            : (found.Page == null ? "?" : "/" + Looker.First(found.Page) + Words.KindOf(found.Page)) + (found.HasCorner ? Local.Of(" with box", " mit Feld") : Local.Of(" without box", " ohne Feld"))
+                + (found.IsAway ? Local.Of(", runs elsewhere", ", läuft woanders") : "");
         if (visited.Count > 0 && visited[visited.Count - 1] == what) return;
         visited.Add(what);
         if (visited.Count > 12) visited.RemoveAt(0);
@@ -285,7 +285,7 @@ sealed class Figure : Form
     {
         // Another program can hold the clipboard for a moment.
         try { Clipboard.SetDataObject(Report(), true, 10, 100); }
-        catch (Exception e) { Note(e); Say("Das Kopieren hat nicht geklappt. Versuch es noch einmal."); }
+        catch (Exception e) { Note(e); Say(Local.Of("Copying did not work. Please try again.", "Das Kopieren hat nicht geklappt. Versuch es noch einmal.")); }
     }
 
     string Report()
@@ -294,13 +294,13 @@ sealed class Figure : Form
         return string.Join("\r\n", new[]
         {
             "Clawd-Figur " + Application.ProductVersion + ", " + Environment.OSVersion.VersionString,
-            "Seite: " + page + ", Eingabefeld: " + (sight != null && sight.HasCorner ? "ja" : "nein"),
-            "Knöpfe dort: " + (sight == null ? "" : string.Join(", ", sight.Nearby.Take(12))),
-            "Code-Mod installiert: " + (HasMod() ? "ja" : "nein") + ", Figur gerade erlaubt: " + (place.IsOurs(Now) ? "ja" : "nein"),
-            "Zuletzt: " + string.Join(" > ", visited),
-            "Suche: " + looker.LastSearch,
-            "Letzter Fehler: " + looker.LastError + ", im Programm: " + lastTrouble,
-            "Dauer: " + (int)lookMs + " ms, Skalierung: " + scale,
+            Local.Of("Page: ", "Seite: ") + page + Local.Of(", message box: ", ", Eingabefeld: ") + Local.YesNo(sight != null && sight.HasCorner),
+            Local.Of("Buttons there: ", "Knöpfe dort: ") + (sight == null ? "" : string.Join(", ", sight.Nearby.Take(12))),
+            Local.Of("Code mod installed: ", "Code-Mod installiert: ") + Local.YesNo(HasMod()) + Local.Of(", figure allowed now: ", ", Figur gerade erlaubt: ") + Local.YesNo(place.IsOurs(Now)),
+            Local.Of("Recent: ", "Zuletzt: ") + string.Join(" > ", visited),
+            Local.Of("Search: ", "Suche: ") + looker.LastSearch,
+            Local.Of("Last error: ", "Letzter Fehler: ") + looker.LastError + Local.Of(", in the program: ", ", im Programm: ") + lastTrouble,
+            Local.Of("Time: ", "Dauer: ") + (int)lookMs + Local.Of(" ms, scale: ", " ms, Skalierung: ") + scale,
         });
     }
 
@@ -351,25 +351,31 @@ sealed class Figure : Form
         var old = menu.Cast<ToolStripItem>().ToList();
         menu.Clear();
         foreach (var one in old) one.Dispose();
-        ((ToolStripMenuItem)menu.Add("Figur zeigen", null, (s, e) => { if (isOff) BackToClaude(); else isOff = true; })).Checked = !isOff;
-        menu.Add("Alle Posen zeigen", null, (s, e) =>
+        ((ToolStripMenuItem)menu.Add(Local.Of("Show figure", "Figur zeigen"), null, (s, e) => { if (isOff) BackToClaude(); else isOff = true; })).Checked = !isOff;
+        menu.Add(Local.Of("Show all poses", "Alle Posen zeigen"), null, (s, e) =>
         {
             brain.Pose(Enum.GetValues(typeof(Mood)).Cast<Mood>());
             BackToClaude();
         });
-        var costumes = (ToolStripMenuItem)menu.Add("Kostüm");
+        var costumes = (ToolStripMenuItem)menu.Add(Local.Of("Costume", "Kostüm"));
         foreach (var one in Costume.All)
-            ((ToolStripMenuItem)costumes.DropDownItems.Add(one.Title, null, (s, e) => Wear(one))).Checked = one == costume;
+            ((ToolStripMenuItem)costumes.DropDownItems.Add(TitleOf(one), null, (s, e) => Wear(one))).Checked = one == costume;
         menu.Add(new ToolStripSeparator());
         // Only the first part of the address: the rest names the conversation.
         var page = sight == null || sight.Page == null ? "?" : Looker.First(sight.Page);
-        Grey("Seite: " + page + " · Eingabefeld erkannt: " + (sight != null && sight.HasCorner ? "ja" : "nein"));
-        Grey("Knöpfe dort: " + (sight == null ? "" : Short(string.Join(", ", sight.Nearby.Take(8)), 120)));
-        menu.Add("Diagnose kopieren", null, (s, e) => CopyReport());
+        Grey(Local.Of("Page: ", "Seite: ") + page + Local.Of(" · Message box found: ", " · Eingabefeld erkannt: ") + Local.YesNo(sight != null && sight.HasCorner));
+        Grey(Local.Of("Buttons there: ", "Knöpfe dort: ") + (sight == null ? "" : Short(string.Join(", ", sight.Nearby.Take(8)), 120)));
+        menu.Add(Local.Of("Copy diagnostics", "Diagnose kopieren"), null, (s, e) => CopyReport());
         menu.Add(new ToolStripSeparator());
-        ((ToolStripMenuItem)menu.Add("Mit Windows starten", null, (s, e) => ToggleStart())).Checked = StartsWithWindows();
-        menu.Add(isUpdating ? "Update läuft …" : "Nach Update suchen", null, (s, e) => Update()).Enabled = !isUpdating;
-        menu.Add("Beenden", null, (s, e) => { tray.Visible = false; Application.Exit(); });
+        ((ToolStripMenuItem)menu.Add(Local.Of("Start with Windows", "Mit Windows starten"), null, (s, e) => ToggleStart())).Checked = StartsWithWindows();
+        menu.Add(isUpdating ? Local.Of("Updating …", "Update läuft …") : Local.Of("Check for updates", "Nach Update suchen"), null, (s, e) => Update()).Enabled = !isUpdating;
+        menu.Add(Local.Of("Quit", "Beenden"), null, (s, e) => { tray.Visible = false; Application.Exit(); });
+    }
+
+    static string TitleOf(Costume one)
+    {
+        return one.Id == "mathe" ? Local.Of("Math", one.Title)
+            : one.Id == "mechanik" ? Local.Of("Mechanic", one.Title) : one.Title;
     }
 
     static string Short(string text, int most) { return text.Length <= most ? text : text.Substring(0, most) + "…"; }
@@ -432,7 +438,7 @@ sealed class Figure : Form
         var isOn = StartsWithWindows();
         if (!isOn && IsInTemp)
         {
-            Say("Bitte zuerst die ZIP-Datei ganz entpacken und Clawd-Figur.exe von dort starten.");
+            Say(Local.Of("Please extract the whole ZIP file first and start Clawd-Figur.exe from there.", "Bitte zuerst die ZIP-Datei ganz entpacken und Clawd-Figur.exe von dort starten."));
             return;
         }
         var isDone = Try(() =>
@@ -443,7 +449,7 @@ sealed class Figure : Form
                 else key.SetValue(RunName, StartCommand);
             }
         });
-        if (!isDone) Say("Windows lässt diese Einstellung hier nicht zu.");
+        if (!isDone) Say(Local.Of("Windows does not allow this setting here.", "Windows lässt diese Einstellung hier nicht zu."));
     }
 
     /// <summary>Asks GitHub, and only now: nothing goes out unless the person asks for it.</summary>
@@ -457,19 +463,19 @@ sealed class Figure : Form
             var found = await Task.Run(() => Updater.Find());
             if (!found.IsNewerThan(mine))
             {
-                Say("Du hast schon die neueste Version (" + mine + ").");
+                Say(Local.Of("You already have the latest version (", "Du hast schon die neueste Version (") + mine + ").");
                 return;
             }
-            var choice = Ask("Clawd " + found.Version + " ist da. Du hast " + mine + ".");
+            var choice = Ask("Clawd " + found.Version + Local.Of(" is here. You have ", " ist da. Du hast ") + mine + ".");
             if (choice == DialogResult.No) OpenPage();
             if (choice != DialogResult.Yes) return;
             if (IsInTemp)
             {
-                Say("Bitte zuerst die ZIP-Datei ganz entpacken. Ich öffne die Download-Seite.");
+                Say(Local.Of("Please extract the whole ZIP file first. I am opening the download page.", "Bitte zuerst die ZIP-Datei ganz entpacken. Ich öffne die Download-Seite."));
                 OpenPage();
                 return;
             }
-            Say("Ich lade die neue Version. Danach starte ich neu.");
+            Say(Local.Of("I am downloading the new version. Then I will restart.", "Ich lade die neue Version. Danach starte ich neu."));
             var exe = Application.ExecutablePath;
             await Task.Run(() => found.Install(exe, Path.Combine(ClaudeHome, @"skills\knolle")));
             Process.Start(new ProcessStartInfo(exe, AfterUpdate) { UseShellExecute = false });
@@ -478,7 +484,7 @@ sealed class Figure : Form
         catch (Exception e)
         {
             Note(e);
-            Say("Das Update hat nicht geklappt. Die alte Version bleibt, ich öffne die Download-Seite.");
+            Say(Local.Of("The update did not work. The old version stays, and I am opening the download page.", "Das Update hat nicht geklappt. Die alte Version bleibt, ich öffne die Download-Seite."));
             OpenPage();
         }
         finally { isUpdating = false; }
@@ -504,9 +510,9 @@ sealed class Figure : Form
                 buttons.Controls.Add(one);
                 return one;
             };
-            box.AcceptButton = add("Jetzt aktualisieren", DialogResult.Yes);
-            add("Auf GitHub ansehen", DialogResult.No);
-            box.CancelButton = add("Später", DialogResult.Cancel);
+            box.AcceptButton = add(Local.Of("Update now", "Jetzt aktualisieren"), DialogResult.Yes);
+            add(Local.Of("View on GitHub", "Auf GitHub ansehen"), DialogResult.No);
+            box.CancelButton = add(Local.Of("Later", "Später"), DialogResult.Cancel);
             rows.Controls.Add(buttons);
             box.Controls.Add(rows);
             return box.ShowDialog();

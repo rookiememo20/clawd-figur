@@ -97,7 +97,7 @@ public sealed class Looker
                 best = one;
             }
         }
-        LastSearch = views.Count + " Ansichten; Seiten: " + (pages.Count == 0 ? "keine" : string.Join(", ", pages.Take(8)));
+        LastSearch = views.Count + Local.Of(" views; pages: ", " Ansichten; Seiten: ") + (pages.Count == 0 ? Local.Of("none", "keine") : string.Join(", ", pages.Take(8)));
         return best;
     }
 
