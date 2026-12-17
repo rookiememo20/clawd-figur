@@ -8,8 +8,15 @@ export type Mood =
   | 'spent'
   | 'vacuum'
 
+export type CostumeName = 'original' | 'mathe' | 'mechanik' | 'gogh' | 'code'
+
 declare module 'claude-code' {
   interface PluginState {
-    knolle: { mood: Mood; isClosed: boolean; isAsking: boolean }
+    knolle: {
+      mood: Mood
+      costume: CostumeName
+      isClosed: boolean
+      isAsking: boolean
+    }
   }
 }
