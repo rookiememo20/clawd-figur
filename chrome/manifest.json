@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Pixel-Figur für den Webchat",
-  "version": "0.4.0",
-  "description": "Eine kleine Pixel-Figur auf dem Eingabefeld von claude.ai. Privates Bastelprojekt, nicht von Anthropic.",
+  "name": "Pixel figure for claude.ai",
+  "version": "0.5.0",
+  "description": "A small pixel figure on the message box of claude.ai. Unofficial fan project, not by Anthropic.",
   "permissions": ["storage"],
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
-  "action": { "default_popup": "popup.html", "default_title": "Pixel-Figur" },
+  "action": { "default_popup": "popup.html", "default_title": "Pixel figure" },
   "content_scripts": [
     {
       "matches": ["https://claude.ai/*"],

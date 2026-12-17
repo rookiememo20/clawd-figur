@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Pixel-Figur</title>
+    <title>Pixel figure</title>
     <style>
       :root { color-scheme: light dark; }
       body { width: 220px; margin: 12px; font: 14px system-ui, sans-serif; }
@@ -16,22 +16,22 @@
     </style>
   </head>
   <body>
-    <label>Figur zeigen <input id="shown" type="checkbox" /></label>
-    <label>Kostüm
+    <label><span data-de="Figur zeigen">Show figure</span> <input id="shown" type="checkbox" /></label>
+    <label><span data-de="Kostüm">Costume</span>
       <select id="costume"><option value="original">Original</option></select>
     </label>
     <div>
-      <button data-pose="demo">Alle Posen zeigen</button>
-      <button data-pose="idle">Warten</button>
-      <button data-pose="asleep">Schlafen</button>
-      <button data-pose="work">Tippen</button>
-      <button data-pose="cheer">Jubeln</button>
-      <button data-pose="shock">Erschrecken</button>
-      <button data-pose="wave">Winken</button>
-      <button data-pose="spent">Erschöpft</button>
-      <button data-pose="vacuum">Saugen</button>
+      <button data-pose="demo" data-de="Alle Posen zeigen">Show all poses</button>
+      <button data-pose="idle" data-de="Warten">Wait</button>
+      <button data-pose="asleep" data-de="Schlafen">Sleep</button>
+      <button data-pose="work" data-de="Tippen">Type</button>
+      <button data-pose="cheer" data-de="Jubeln">Cheer</button>
+      <button data-pose="shock" data-de="Erschrecken">Startle</button>
+      <button data-pose="wave" data-de="Winken">Wave</button>
+      <button data-pose="spent" data-de="Erschöpft">Worn out</button>
+      <button data-pose="vacuum" data-de="Saugen">Vacuum</button>
     </div>
-    <button id="update">Nach Update suchen</button>
+    <button id="update" data-de="Nach Update suchen">Check for updates</button>
     <p id="note" role="status"></p>
     <script src="costumes.js"></script>
     <script src="popup.js"></script>
