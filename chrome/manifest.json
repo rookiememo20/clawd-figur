@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pixel-Figur für den Webchat",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Eine kleine Pixel-Figur auf dem Eingabefeld von claude.ai. Privates Bastelprojekt, nicht von Anthropic.",
   "permissions": ["storage"],
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },

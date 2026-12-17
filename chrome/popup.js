@@ -28,3 +28,31 @@ for (const button of document.querySelectorAll('[data-pose]')) {
     }
   })
 }
+
+// Asks GitHub, and only on a click: nothing goes out unless the person asks.
+const LIST = 'https://raw.githubusercontent.com/rookiememo20/clawd-figur/main/downloads/version.json'
+const PAGE = 'https://github.com/rookiememo20/clawd-figur#herunterladen'
+
+const isNewer = (one, other) => one.localeCompare(other, 'en', { numeric: true }) > 0
+
+document.getElementById('update').addEventListener('click', async () => {
+  const mine = chrome.runtime.getManifest().version
+  let text = 'Ich konnte nicht nachsehen. '
+  try {
+    const answer = await fetch(LIST, { cache: 'no-store' })
+    const newest = (await answer.json()).chrome.version
+    if (!isNewer(newest, mine)) {
+      note.textContent = `Du hast schon die neueste Version (${mine}).`
+      return
+    }
+    text = `Version ${newest} ist da, du hast ${mine}. `
+  } catch {
+    // Offline, or the list is not there: the page itself still helps.
+  }
+  const link = Object.assign(document.createElement('a'), {
+    href: PAGE,
+    target: '_blank',
+    textContent: 'Auf GitHub ansehen',
+  })
+  note.replaceChildren(text, link)
+})

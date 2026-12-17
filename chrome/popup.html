@@ -10,6 +10,7 @@
       div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
       select { font: inherit; }
       button { font: inherit; padding: 6px; }
+      #update { width: 100%; margin-top: 10px; }
       [data-pose='demo'] { grid-column: 1 / -1; }
       p { margin: 10px 0 0; }
     </style>
@@ -30,6 +31,7 @@
       <button data-pose="spent">Erschöpft</button>
       <button data-pose="vacuum">Saugen</button>
     </div>
+    <button id="update">Nach Update suchen</button>
     <p id="note" role="status"></p>
     <script src="costumes.js"></script>
     <script src="popup.js"></script>
