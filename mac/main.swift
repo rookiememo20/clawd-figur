@@ -97,7 +97,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if sight?.corner == nil {
       // Pages change; only a lasting miss is worth a word.
       blindSince = blindSince ?? now
-      if now - blindSince! > 8 { text = "Ich finde das Eingabefeld nicht" }
+      if now - blindSince! > 8 { text = local("I cannot find the message box", "Ich finde das Eingabefeld nicht") }
     } else {
       blindSince = nil
     }
@@ -163,30 +163,30 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
-    add(menu, "Figur zeigen", #selector(toggle)).state = isHidden ? .off : .on
-    if Looker.isTrusted { add(menu, "Alle Posen zeigen", #selector(demo)) }
+    add(menu, local("Show figure", "Figur zeigen"), #selector(toggle)).state = isHidden ? .off : .on
+    if Looker.isTrusted { add(menu, local("Show all poses", "Alle Posen zeigen"), #selector(demo)) }
     let costumes = NSMenu()
     for one in Costume.all {
-      let row = add(costumes, one.title, #selector(wear))
+      let row = add(costumes, title(of: one), #selector(wear))
       row.representedObject = one.id
       row.state = one.id == view.costume.id ? .on : .off
     }
-    menu.addItem(withTitle: "Kostüm", action: nil, keyEquivalent: "").submenu = costumes
+    menu.addItem(withTitle: local("Costume", "Kostüm"), action: nil, keyEquivalent: "").submenu = costumes
     menu.addItem(.separator())
     if Looker.isTrusted {
-      menu.addItem(withTitle: "Reaktionen sind an", action: nil, keyEquivalent: "")
+      menu.addItem(withTitle: local("Reactions are on", "Reaktionen sind an"), action: nil, keyEquivalent: "")
       menu.addItem(withTitle: report(), action: nil, keyEquivalent: "")
       let names = sight?.nearby.joined(separator: ", ") ?? ""
       menu.addItem(
-        withTitle: "Knöpfe dort: \(names.prefix(120))", action: nil, keyEquivalent: "")
+        withTitle: local("Buttons there: \(names.prefix(120))", "Knöpfe dort: \(names.prefix(120))"), action: nil, keyEquivalent: "")
     } else {
-      add(menu, "Freigabe fehlt: Bedienungshilfen öffnen …", #selector(trust))
+      add(menu, local("Permission missing: open Accessibility …", "Freigabe fehlt: Bedienungshilfen öffnen …"), #selector(trust))
     }
-    add(menu, "Beim Anmelden starten", #selector(login)).state =
+    add(menu, local("Start at login", "Beim Anmelden starten"), #selector(login)).state =
       SMAppService.mainApp.status == .enabled ? .on : .off
     menu.addItem(.separator())
-    add(menu, "Nach Update suchen", #selector(update))
-    add(menu, "Beenden", #selector(quit))
+    add(menu, local("Check for updates", "Nach Update suchen"), #selector(update))
+    add(menu, local("Quit", "Beenden"), #selector(quit))
   }
 
   @discardableResult
@@ -196,11 +196,19 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return one
   }
 
+  private func title(of one: Costume) -> String {
+    switch one.id {
+    case "mathe": return local("Math", one.title)
+    case "mechanik": return local("Mechanic", one.title)
+    default: return one.title
+    }
+  }
+
   /// Only the first part of the address: the rest names the conversation.
   private func report() -> String {
     let page = sight?.page?.split(separator: "/").first.map(String.init) ?? "?"
-    let box = sight?.corner == nil ? "nein" : "ja"
-    return "Seite: \(page) · Eingabefeld erkannt: \(box)"
+    let box = sight?.corner == nil ? local("no", "nein") : local("yes", "ja")
+    return local("Page: \(page) · Message box found: \(box)", "Seite: \(page) · Eingabefeld erkannt: \(box)")
   }
 
   @objc private func toggle() { isHidden.toggle() }
@@ -219,19 +227,19 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       let mine = Update.mine
       let alert = NSAlert()
       if let found, Update.isNewer(found, than: mine) {
-        alert.messageText = "Clawd \(found) ist da"
+        alert.messageText = local("Clawd \(found) is here", "Clawd \(found) ist da")
         alert.informativeText =
-          "Du hast \(mine). Nach dem Austauschen musst du Clawd in den Bedienungshilfen neu freigeben."
+          local("You have \(mine). After replacing the app, allow Clawd again under Accessibility.", "Du hast \(mine). Nach dem Austauschen musst du Clawd in den Bedienungshilfen neu freigeben.")
       } else if found != nil {
-        alert.messageText = "Du hast schon die neueste Version"
+        alert.messageText = local("You already have the latest version", "Du hast schon die neueste Version")
         alert.informativeText = "Version \(mine)"
       } else {
-        alert.messageText = "Ich konnte nicht nachsehen"
-        alert.informativeText = "Prüfe deine Internetverbindung oder sieh auf GitHub nach."
+        alert.messageText = local("I could not check", "Ich konnte nicht nachsehen")
+        alert.informativeText = local("Check your internet connection or have a look on GitHub.", "Prüfe deine Internetverbindung oder sieh auf GitHub nach.")
       }
       let isCurrent = found.map { !Update.isNewer($0, than: mine) } ?? false
-      if !isCurrent { alert.addButton(withTitle: "Auf GitHub ansehen") }
-      alert.addButton(withTitle: isCurrent ? "OK" : "Später")
+      if !isCurrent { alert.addButton(withTitle: local("View on GitHub", "Auf GitHub ansehen")) }
+      alert.addButton(withTitle: isCurrent ? "OK" : local("Later", "Später"))
       NSApp.activate(ignoringOtherApps: true)
       if alert.runModal() == .alertFirstButtonReturn && !isCurrent { NSWorkspace.shared.open(Update.page) }
     }

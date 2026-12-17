@@ -2,7 +2,9 @@ import Foundation
 
 /// Looks on GitHub for a newer version, only when asked to.
 enum Update {
-  static let page = URL(string: "https://github.com/rookiememo20/clawd-figur#herunterladen")!
+  static let page = URL(
+    string: "https://github.com/rookiememo20/clawd-figur"
+      + local("#download", "/blob/main/README.de.md#herunterladen"))!
   static let list = URL(
     string: "https://raw.githubusercontent.com/rookiememo20/clawd-figur/main/downloads/version.json")!
 
