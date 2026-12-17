@@ -16,10 +16,18 @@ using Microsoft.Win32;
 static class Program
 {
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         bool isFirst;
-        using (new Mutex(true, "Clawd-Figur", out isFirst))
+        var mutex = new Mutex(true, "Clawd-Figur", out isFirst);
+        // Started by an update: the old one is just leaving.
+        for (var i = 0; i < 50 && !isFirst && args.Contains(Figure.AfterUpdate); i++)
+        {
+            mutex.Dispose();
+            Thread.Sleep(200);
+            mutex = new Mutex(true, "Clawd-Figur", out isFirst);
+        }
+        using (mutex)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -42,6 +50,7 @@ sealed class Figure : Form
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "Clawd-Figur";
     const string OwnKey = @"Software\Clawd-Figur", CostumeName = "Kostuem";
+    public const string AfterUpdate = "--nach-update";
     const int Pixel = 4;
     static readonly Color Clear = Color.FromArgb(1, 2, 3);
 
@@ -54,7 +63,7 @@ sealed class Figure : Form
     Sight sight;
     /// <summary>The Claude window that was last in front, kept while only the taskbar or his own menu is.</summary>
     IntPtr claude;
-    bool isOff, hasWarned;
+    bool isOff, hasWarned, isUpdating;
     int tick;
     static string lastTrouble = "-";
     double lookMs;
@@ -93,6 +102,7 @@ sealed class Figure : Form
         timer.Tick += (s, e) => Step();
         timer.Start();
         RefreshStart();
+        Try(() => File.Delete(Updater.OldOf(Application.ExecutablePath)));
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
@@ -219,14 +229,22 @@ sealed class Figure : Form
         corner = new Point((int)found.CornerX - box.Left, (int)found.CornerY - box.Top);
     }
 
+    static string ClaudeHome
+    {
+        get
+        {
+            var home = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
+            return !string.IsNullOrWhiteSpace(home) ? home
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+        }
+    }
+
     static bool HasMod()
     {
         // As a folder, or as a plugin added in Claude.
         try
         {
-            var home = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
-            if (string.IsNullOrWhiteSpace(home))
-                home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+            var home = ClaudeHome;
             if (File.Exists(Path.Combine(home, @"skills\knolle\.claude-plugin\plugin.json"))) return true;
             if (!TextOf(Path.Combine(home, @"plugins\installed_plugins.json")).Contains("\"knolle@")) return false;
             // Installed, but switched off in Claude.
@@ -350,6 +368,7 @@ sealed class Figure : Form
         menu.Add("Diagnose kopieren", null, (s, e) => CopyReport());
         menu.Add(new ToolStripSeparator());
         ((ToolStripMenuItem)menu.Add("Mit Windows starten", null, (s, e) => ToggleStart())).Checked = StartsWithWindows();
+        menu.Add(isUpdating ? "Update läuft …" : "Nach Update suchen", null, (s, e) => Update()).Enabled = !isUpdating;
         menu.Add("Beenden", null, (s, e) => { tray.Visible = false; Application.Exit(); });
     }
 
@@ -425,6 +444,73 @@ sealed class Figure : Form
             }
         });
         if (!isDone) Say("Windows lässt diese Einstellung hier nicht zu.");
+    }
+
+    /// <summary>Asks GitHub, and only now: nothing goes out unless the person asks for it.</summary>
+    new async void Update()
+    {
+        if (isUpdating) return;
+        isUpdating = true;
+        try
+        {
+            var mine = Application.ProductVersion.Split('+')[0];
+            var found = await Task.Run(() => Updater.Find());
+            if (!found.IsNewerThan(mine))
+            {
+                Say("Du hast schon die neueste Version (" + mine + ").");
+                return;
+            }
+            var choice = Ask("Clawd " + found.Version + " ist da. Du hast " + mine + ".");
+            if (choice == DialogResult.No) OpenPage();
+            if (choice != DialogResult.Yes) return;
+            if (IsInTemp)
+            {
+                Say("Bitte zuerst die ZIP-Datei ganz entpacken. Ich öffne die Download-Seite.");
+                OpenPage();
+                return;
+            }
+            Say("Ich lade die neue Version. Danach starte ich neu.");
+            var exe = Application.ExecutablePath;
+            await Task.Run(() => found.Install(exe, Path.Combine(ClaudeHome, @"skills\knolle")));
+            Process.Start(new ProcessStartInfo(exe, AfterUpdate) { UseShellExecute = false });
+            Application.Exit();
+        }
+        catch (Exception e)
+        {
+            Note(e);
+            Say("Das Update hat nicht geklappt. Die alte Version bleibt, ich öffne die Download-Seite.");
+            OpenPage();
+        }
+        finally { isUpdating = false; }
+    }
+
+    static void OpenPage() { Try(() => Process.Start(new ProcessStartInfo(Updater.Page) { UseShellExecute = true })); }
+
+    static DialogResult Ask(string text)
+    {
+        using (var box = new Form
+        {
+            Text = "Clawd-Figur", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            StartPosition = FormStartPosition.CenterScreen, TopMost = true, AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(14), Font = SystemFonts.MessageBoxFont,
+        })
+        {
+            var rows = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true };
+            var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 14, 0, 0) };
+            rows.Controls.Add(new Label { Text = text, AutoSize = true });
+            Func<string, DialogResult, Button> add = (name, result) =>
+            {
+                var one = new Button { Text = name, DialogResult = result, AutoSize = true };
+                buttons.Controls.Add(one);
+                return one;
+            };
+            box.AcceptButton = add("Jetzt aktualisieren", DialogResult.Yes);
+            add("Auf GitHub ansehen", DialogResult.No);
+            box.CancelButton = add("Später", DialogResult.Cancel);
+            rows.Controls.Add(buttons);
+            box.Controls.Add(rows);
+            return box.ShowDialog();
+        }
     }
 
     void Say(string text) { tray.ShowBalloonTip(8000, "Clawd-Figur", text, ToolTipIcon.Info); }
