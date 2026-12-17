@@ -1,6 +1,6 @@
 {
   "name": "knolle",
-  "version": "0.3.0",
+  "version": "0.4.1",
   "description": "Clawd als kleine Pixel-Figur auf dem Eingabefeld, die zeigt, was Claude gerade macht",
   "types": "./types/index.d.ts"
 }
