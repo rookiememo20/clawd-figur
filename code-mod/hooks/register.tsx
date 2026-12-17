@@ -6,7 +6,7 @@ import type {
   SessionState,
 } from 'claude-code'
 
-import type { Mood } from '../types'
+import type { CostumeName, Mood } from '../types'
 import { COLUMNS, ROWS } from './scene'
 
 // The widget an earlier version sat in, out of sight in the desktop app.
@@ -47,6 +47,16 @@ const WORDS: Record<string, Mood> = {
   saugen: 'vacuum',
 }
 
+const COSTUMES: Record<string, CostumeName> = {
+  original: 'original',
+  mathe: 'mathe',
+  mechanik: 'mechanik',
+  'van gogh': 'gogh',
+  code: 'code',
+}
+const STORED = 'costume'
+
+const costume = atom({ plugin: 'knolle', key: 'costume' } as const, 'original')
 const shown = atom({ plugin: 'knolle', key: 'mood' } as const, 'idle')
 const isClosed = atom({ plugin: 'knolle', key: 'isClosed' } as const, false)
 const isAsking = atom({ plugin: 'knolle', key: 'isAsking' } as const, false)
@@ -167,10 +177,14 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'knolle',
-      description: 'Clawd zeigen oder eine Pose testen',
-      argumentHint: `[demo|weg|${Object.keys(WORDS).join('|')}]`,
+      description: 'Clawd zeigen, umziehen oder eine Pose testen',
+      argumentHint: `[demo|weg|${[...Object.keys(COSTUMES), ...Object.keys(WORDS)].join('|')}]`,
       immediate: true,
     })
+    // A store that fails must cost him his clothes only.
+    const stored = await $.store.get(STORED).catch(() => undefined)
+    const worn = Object.values(COSTUMES).find(one => one === stored)
+    if (worn !== undefined) await update($, costume, () => worn)
     const { state } = await $.session.info()
     if (state !== undefined) base = BASE[state.status]
     rest($)
@@ -248,6 +262,21 @@ export const register: Register = on => {
   on('command.run', { command: 'knolle' }, async ($, e) => {
     const word = e.args.trim().toLowerCase().replace('oe', 'ö')
     const mood = WORDS[word]
+    const wanted = COSTUMES[word.replace(/^(van)?[ -]*gogh$/, 'van gogh')]
+    if (wanted !== undefined) {
+      await update($, costume, () => wanted)
+      await update($, isClosed, () => false)
+      const isKept = await $.store.set(STORED, wanted).then(
+        () => true,
+        () => false,
+      )
+
+      return {
+        text: isKept
+          ? 'Clawd hat sich umgezogen.'
+          : 'Clawd hat sich umgezogen, aber nur für diese Sitzung: Das Speichern ging nicht.',
+      }
+    }
     if (word === 'weg') {
       await update($, isClosed, () => true)
 
@@ -255,7 +284,7 @@ export const register: Register = on => {
     }
     if (word !== '' && word !== 'demo' && mood === undefined) {
       return {
-        text: `Das kennt Clawd nicht. Möglich: demo, weg, ${Object.keys(WORDS).join(', ')}.`,
+        text: `Das kennt Clawd nicht. Kostüme: ${Object.keys(COSTUMES).join(', ')}. Möglich sind auch: demo, weg, ${Object.keys(WORDS).join(', ')}.`,
       }
     }
 
@@ -296,7 +325,7 @@ export const register: Register = on => {
           <Client
             key="clawd"
             module="./clawd.tsx"
-            props={{ mood }}
+            props={{ mood, costume: await read($, costume) }}
             width={COLUMNS}
             height={ROWS}
           />
@@ -322,7 +351,7 @@ export const register: Register = on => {
           <Client
             key="clawd-asks"
             module="./clawd.tsx"
-            props={{ mood: 'wave' }}
+            props={{ mood: 'wave', costume: await read($, costume) }}
             width={COLUMNS}
             height={ROWS}
           />

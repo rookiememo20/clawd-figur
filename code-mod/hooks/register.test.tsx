@@ -40,12 +40,22 @@ const limit = (percentUsed: number, resetsAt?: string) => ({
   changed: ['rateLimits' as const],
 })
 
-const start = async ($: any, on: any, rateLimits: unknown[] = []) => {
+const start = async ($: any, on: any, rateLimits: unknown[] = [], stored = {}) => {
   const clock = mock.clock(on)
   on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits } }))
   on('session.measure', (_: any, e: any) => ({ changed: e.changed }))
   on('classic.StopFailure', () => ({}))
   on('command.register', () => ({ value: { command: 'knolle' } }))
+  const kept = new Map<string, unknown>(Object.entries(stored))
+  on('store.get', (_: any, e: any) => {
+    if (kept.has('broken')) throw new Error('broken')
+    return { value: kept.get(e.key) }
+  })
+  on('store.set', (_: any, e: any) => {
+    if (kept.has('broken')) throw new Error('broken')
+    kept.set(e.key, e.value)
+    return { value: undefined }
+  })
   on('ui.close', () => ({ value: undefined }))
   on('session.info', () => ({ value: { state: { status: 'idle' } } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
@@ -56,7 +66,9 @@ const start = async ($: any, on: any, rateLimits: unknown[] = []) => {
   const ui = await $.ui.mount({ ...BESIDE, surface: 'desktop' })
   const mood = async () => (await ui.find({ key: 'clawd' }))?.props.props.mood
 
-  return { clock, ui, mood }
+  const costume = async () => (await ui.find({ key: 'clawd' }))?.props.props.costume
+
+  return { clock, ui, mood, costume, kept }
 }
 
 test('idle, asleep after two minutes, awake at work', async ($, on) => {
@@ -151,6 +163,43 @@ test('he is drawn, and moves with the clock', async ($, on) => {
   expect(before).toMatch(/#d97757/)
   await ui.advance(150)
   expect((await boxes()) === before).toBe(false)
+})
+
+test('he changes clothes by command, and keeps them', async ($, on) => {
+  const { ui, costume, kept } = await start($, on)
+  expect(await costume()).toBe('original')
+  for (const [word, name, color] of [
+    ['mathe', 'mathe', '#17171c'],
+    ['Mechanik', 'mechanik', '#23262d'],
+    ['van gogh', 'gogh', '#2f5fc4'],
+    ['gogh', 'gogh', '#2f5fc4'],
+    ['code', 'code', '#3be57f'],
+  ] as const) {
+    await $.command.run({ ...command, args: word })
+    expect(await costume()).toBe(name)
+    expect(kept.get('costume')).toBe(name)
+    expect(JSON.stringify(await ui.drawn({ in: 'clawd' })).includes(color)).toBe(true)
+  }
+})
+
+test('he still wears what he wore last time', async ($, on) => {
+  const { costume } = await start($, on, [], { costume: 'gogh' })
+  expect(await costume()).toBe('gogh')
+})
+
+test('he works without a store', async ($, on) => {
+  const { costume, mood } = await start($, on, [], { broken: true })
+  expect(await mood()).toBe('idle')
+  const ran = await $.command.run({ ...command, args: 'mathe' })
+  expect(ran.text).toMatch(/nur für diese Sitzung/)
+  expect(await costume()).toBe('mathe')
+  await $.session.state({ status: 'busy' })
+  expect(await mood()).toBe('work')
+})
+
+test('a costume no longer known is left off', async ($, on) => {
+  const { costume } = await start($, on, [], { costume: 'pirat' })
+  expect(await costume()).toBe('original')
 })
 
 test('a terminal shows his face', async ($, on) => {

@@ -1,12 +1,17 @@
 import type { ClientModule } from 'claude-code'
 
-import type { Mood } from '../types'
+import type { CostumeName, Mood } from '../types'
+import { dress } from './costumes'
 import { COLUMNS, HEIGHT, ROWS, scene, TICK_MS, WIDTH } from './scene'
 
-const across = COLUMNS / WIDTH
-const down = ROWS / HEIGHT
+// Costumes are drawn on a grid twice as fine as the scene.
+const across = COLUMNS / WIDTH / 2
+const down = ROWS / HEIGHT / 2
 
-const Clawd: ClientModule<{ mood: Mood }, number> = ({ mood }, surface) => {
+const Clawd: ClientModule<{ mood: Mood; costume: CostumeName }, number> = (
+  { mood, costume },
+  surface,
+) => {
   const { Box } = surface.elements
 
   if (surface.state === undefined) {
@@ -22,13 +27,13 @@ const Clawd: ClientModule<{ mood: Mood }, number> = ({ mood }, surface) => {
 
   return (
     <Box width={COLUMNS} height={ROWS}>
-      {scene(mood, tick).map(one => (
+      {dress(costume, scene(mood, tick), tick).map(one => (
         <Box
           position="absolute"
           left={one.x * across}
-          right={(WIDTH - one.x - one.w) * across}
+          right={(2 * WIDTH - one.x - one.w) * across}
           top={one.y * down}
-          bottom={(HEIGHT - one.y - one.h) * down}
+          bottom={(2 * HEIGHT - one.y - one.h) * down}
           backgroundColor={one.color}
         />
       ))}
