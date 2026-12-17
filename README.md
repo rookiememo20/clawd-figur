@@ -1,83 +1,88 @@
-# Clawd-Figur
+# Clawd figure
 
-Eine kleine Pixel-Figur, die auf dem Eingabefeld von Claude sitzt und zeigt, was Claude gerade macht.
+English | [Deutsch](README.de.md)
 
-![Clawd sitzt auf dem Eingabefeld, tippt, winkt, jubelt und schläft ein](beispiel.gif)
+A small pixel figure that sits on Claude's message box and shows what Claude is doing.
 
-*Nachgestellte Ansicht, das echte Claude-Fenster sieht etwas anders aus.*
+![Clawd sits on the message box, types, waves, cheers and falls asleep](example.gif)
 
-> Inoffizielles Fan-Projekt, nicht von Anthropic. Clawd und Claude gehören Anthropic.
+*Recreated view. The real Claude window looks a little different.*
 
-| Was passiert | Was Clawd macht |
+> Unofficial fan project, not by Anthropic. Clawd and Claude belong to Anthropic.
+
+| What happens | What Clawd does |
 |---|---|
-| Nichts los | blinzelt und schläft nach einer Weile ein |
-| Claude arbeitet | tippt auf einem Mini-Laptop |
-| Aufgabe fertig | jubelt |
-| Fehler | erschrickt |
-| Claude braucht deine Erlaubnis | winkt |
-| Nutzung aufgebraucht | ist erschöpft und schüttelt den Kopf |
-| Sitzung wird komprimiert | saugt alles mit einem Staubsauger auf |
+| Nothing going on | blinks, then falls asleep after a while |
+| Claude is working | types on a tiny laptop |
+| Task done | cheers |
+| Error | gets startled |
+| Claude needs your permission | waves |
+| Usage used up | is worn out and shakes his head |
+| Session is being compacted | sucks everything up with a vacuum cleaner |
 
-![Clawd in allen acht Posen](vorschau.gif)
+![Clawd in all eight poses](vorschau.gif)
 
-## Kostüme
+## Costumes
 
-![Fünf Clawds: Original, Mathe, Mechanik, Van Gogh und Code](kostueme.gif)
+![Five Clawds: Original, Math, Mechanic, Van Gogh and Code](kostueme.gif)
 
-Es gibt **Original**, **Mathe**, **Mechanik**, **Van Gogh** und **Code**. Clawd merkt sich die Auswahl.
+There are **Original**, **Math**, **Mechanic**, **Van Gogh** and **Code**. Clawd remembers your choice.
 
-| Wo | So wählst du aus |
+| Where | How to choose |
 |---|---|
-| Windows und Mac | im Menü von Clawd unter **Kostüm** |
-| Code-Tab | `/knolle mathe`, `/knolle mechanik`, `/knolle van gogh`, `/knolle code`, `/knolle original` |
-| Chrome | auf das Symbol der Erweiterung klicken, dann **Kostüm** |
+| Windows and Mac | **Costume** in Clawd's menu |
+| Code tab | `/knolle math`, `/knolle mechanic`, `/knolle van gogh`, `/knolle code`, `/knolle original` |
+| Chrome | click the extension's icon, then **Costume** |
 
-## Herunterladen
+<a id="herunterladen"></a>
 
-- **Windows 10 und 11:** [Clawd-Windows.zip](downloads/Clawd-Windows.zip)
-- **Mac** (macOS 13 oder neuer, Apple-Chip): [Clawd-Mac.zip](downloads/Clawd-Mac.zip)
+## Download
 
-Auf der verlinkten Seite oben rechts auf das Download-Symbol klicken. In jeder ZIP-Datei liegt eine `LIESMICH.txt` mit allen Schritten.
+- **Windows 10 and 11:** [Clawd-Windows.zip](downloads/Clawd-Windows.zip)
+- **Mac** (macOS 13 or later, Apple silicon): [Clawd-Mac.zip](downloads/Clawd-Mac.zip)
 
-Die Programme sind nicht bei Apple oder Microsoft signiert, deshalb warnt das System beim ersten Start. Wer das nicht möchte, kann sie aus dem Quelltext selbst bauen. Auf dem Mac braucht das Programm die Freigabe unter „Bedienungshilfen“, weil es die Knöpfe im Claude-Fenster lesen muss. Nach jeder neuen Version muss man sie neu erteilen.
+On the linked page, click the download icon at the top right. Each ZIP file has a `README.txt` with all the steps. Clawd speaks German on devices set to German and English everywhere else.
+
+The programs are not signed with Apple or Microsoft, so your system warns you at the first start. If you prefer, you can build them from the source yourself. On the Mac, the app needs permission under **Accessibility**, because it has to read the buttons in the Claude window. You have to give it again after every new version.
 
 ### Updates
 
-Im Menü von Clawd **Nach Update suchen** wählen, in Chrome im Fenster der Erweiterung. Unter Windows kann er sich gleich selbst aktualisieren. Auf dem Mac und in Chrome öffnet er diese Seite. Versionen vor 0.5.0 (Chrome: vor 0.4.0) haben den Knopf noch nicht und müssen einmal von Hand ersetzt werden.
+Choose **Check for updates** in Clawd's menu, or in the extension's window in Chrome. On Windows he can update himself right away. On the Mac and in Chrome he opens this page. Versions before 0.5.0 (Chrome: before 0.4.0) do not have this button yet and must be replaced by hand once.
 
-## Nur der Code-Tab (Mod für Claude Code)
+## Code tab only (mod for Claude Code)
 
-In einer Terminal-Sitzung von Claude Code:
+In a terminal session of Claude Code:
 
 ```
 /plugin install knolle --marketplace rookiememo20/clawd-figur
 ```
 
-Oder aus der Shell:
+Or from your shell:
 
 ```
 claude plugin install knolle --marketplace rookiememo20/clawd-figur
 ```
 
-In der Claude-App: neben dem Eingabefeld auf **+** klicken, dann **Plugins**, **Add marketplace** mit `rookiememo20/clawd-figur`, danach **Add plugin**.
+In the Claude app: click **+** beside the message box, then **Plugins**, **Add marketplace** with `rookiememo20/clawd-figur`, then **Add plugin**.
 
-Befehle: `/knolle`, `/knolle demo`, `/knolle weg` und die Kostüme von oben
+Commands: `/knolle`, `/knolle demo`, `/knolle hide` and the costumes above
 
 ## claude.ai in Chrome
 
-1. `chrome://extensions` öffnen und den Entwicklermodus einschalten.
-2. **Entpackte Erweiterung laden** wählen und den Ordner `chrome` auswählen.
+1. Download the Windows or Mac ZIP file above and extract it.
+2. Open `chrome://extensions` and turn on developer mode.
+3. Choose **Load unpacked** and select the folder `Chrome-Erweiterung`.
 
-## Was die Figur liest
+## What the figure reads
 
-Die Programme und die Chrome-Erweiterung suchen nach Knöpfen, dem Eingabefeld und Fehlermeldungen und vergleichen den sichtbaren Text mit festen Hinweisen der App. Sie speichern davon nichts und senden nichts. Ins Internet gehen sie nur beim Klick auf **Nach Update suchen**: Dann fragen sie bei GitHub nach der neuesten Version. Gespeichert wird nur die Auswahl des Kostüms und ob Clawd zu sehen ist.
+The programs and the Chrome extension look for buttons, the message box and error messages, and compare the visible text with fixed notices of the app. They store none of it and send nothing. They go online only when you click **Check for updates**: then they ask GitHub for the latest version. Only your choice of costume and whether Clawd is shown are stored.
 
-## Ordner
+## Folders
 
-| Ordner | Inhalt |
+| Folder | Content |
 |---|---|
-| `code-mod` | Mod für Claude Code |
-| `mac` | Mac-Programm (Swift), bauen mit `sh build.sh` |
-| `windows` | Windows-Programm (C#), bauen mit `dotnet build -c Release` |
-| `chrome` | Chrome-Erweiterung |
-| `downloads` | fertige Pakete |
+| `code-mod` | mod for Claude Code |
+| `mac` | Mac app (Swift), build with `sh build.sh` |
+| `windows` | Windows app (C#), build with `dotnet build -c Release` |
+| `chrome` | Chrome extension |
+| `downloads` | finished packages |
