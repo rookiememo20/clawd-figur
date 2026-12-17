@@ -41,6 +41,10 @@ Auf der verlinkten Seite oben rechts auf das Download-Symbol klicken. In jeder Z
 
 Die Programme sind nicht bei Apple oder Microsoft signiert, deshalb warnt das System beim ersten Start. Wer das nicht möchte, kann sie aus dem Quelltext selbst bauen. Auf dem Mac braucht das Programm die Freigabe unter „Bedienungshilfen“, weil es die Knöpfe im Claude-Fenster lesen muss. Nach jeder neuen Version muss man sie neu erteilen.
 
+### Updates
+
+Im Menü von Clawd **Nach Update suchen** wählen, in Chrome im Fenster der Erweiterung. Unter Windows kann er sich gleich selbst aktualisieren. Auf dem Mac und in Chrome öffnet er diese Seite. Versionen vor 0.5.0 (Chrome: vor 0.4.0) haben den Knopf noch nicht und müssen einmal von Hand ersetzt werden.
+
 ## Nur der Code-Tab (Mod für Claude Code)
 
 In einer Terminal-Sitzung von Claude Code:
@@ -66,7 +70,7 @@ Befehle: `/knolle`, `/knolle demo`, `/knolle weg` und die Kostüme von oben
 
 ## Was die Figur liest
 
-Die Programme und die Chrome-Erweiterung suchen nach Knöpfen, dem Eingabefeld und Fehlermeldungen und vergleichen den sichtbaren Text mit festen Hinweisen der App. Sie speichern davon nichts und senden nichts. Gespeichert wird nur die Auswahl des Kostüms und ob Clawd zu sehen ist.
+Die Programme und die Chrome-Erweiterung suchen nach Knöpfen, dem Eingabefeld und Fehlermeldungen und vergleichen den sichtbaren Text mit festen Hinweisen der App. Sie speichern davon nichts und senden nichts. Ins Internet gehen sie nur beim Klick auf **Nach Update suchen**: Dann fragen sie bei GitHub nach der neuesten Version. Gespeichert wird nur die Auswahl des Kostüms und ob Clawd zu sehen ist.
 
 ## Ordner
 
