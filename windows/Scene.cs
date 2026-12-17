@@ -20,7 +20,8 @@ public static class Scene
 {
     public const int Width = 28, Height = 22;
     public const int Skin = 0xd97757;
-    const int Dark = 0x1f1411, Blue = 0x7aa7f0, Red = 0xf2545b, Yellow = 0xffc83d, Green = 0x5cc26a, Grey = 0x8e9bb3, Slate = 0x5d6a84;
+    public const int Dark = 0x1f1411;
+    const int Blue = 0x7aa7f0, Red = 0xf2545b, Yellow = 0xffc83d, Green = 0x5cc26a, Grey = 0x8e9bb3, Slate = 0x5d6a84;
 
     static readonly Block Body = new Block(6, 9, 16, 10);
     static readonly Block[] Legs = new[] { 7, 10, 16, 19 }.Select(x => new Block(x, 17, 2, 5)).ToArray();

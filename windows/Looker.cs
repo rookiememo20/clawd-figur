@@ -19,6 +19,7 @@ public sealed class Looker
     IntPtr window;
     int looks;
     bool isSpent, isCompacting, isAway, hasField;
+    string noticesFor;
 
     static Condition Type(ControlType type)
     {
@@ -89,6 +90,8 @@ public sealed class Looker
                     + (one.Current.IsOffscreen ? " verdeckt" : ""));
                 if (size == 0) continue;
                 if (isContent) size += 1e12;
+                // A preview can be larger than the chat it belongs to.
+                if (isContent && (address.Host == "claude.ai" || address.Host.EndsWith(".claude.ai"))) size += 1e13;
                 if (size <= bestSize) continue;
                 bestSize = size;
                 best = one;
@@ -129,57 +132,63 @@ public sealed class Looker
                 .Where(one => !one.Cached.IsOffscreen && !one.Cached.BoundingRectangle.IsEmpty).ToList();
         }
 
-        var field = all
-            .Where(one => one.Cached.ControlType == ControlType.Edit && one.Cached.BoundingRectangle.Width > 200 * scale)
-            .OrderByDescending(one => one.Cached.BoundingRectangle.Bottom).FirstOrDefault();
-        var line = field == null ? System.Windows.Rect.Empty : field.Cached.BoundingRectangle;
-        var right = field == null ? 0 : line.Right;
-
+        var buttons = new List<Control>();
+        var fields = new List<Control>();
         foreach (var one in all)
         {
-            var name = (one.Cached.Name ?? "").Trim();
-            var box = one.Cached.BoundingRectangle;
-            if (one.Cached.ControlType == ControlType.Edit) continue;
-            if (one.Cached.ControlType != ControlType.Button)
-            {
-                if (Words.IsError(name.Length > 0 ? name : TextIn(one))) sight.HasError = true;
-                continue;
-            }
-            if (Words.IsAway(name) && IsUnder(box, line, scale)) sight.IsAway = true;
-            if (Words.IsStop(name)) sight.IsWorking = true;
-            if (name.Length < 60 && Words.IsAllow(name)) sight.IsAsking = true;
-            var isNear = field != null && box.Left >= line.Left
-                && Math.Abs((box.Top + box.Bottom) / 2 - (line.Top + line.Bottom) / 2) < 60 * scale;
-            if (!isNear) continue;
-            right = Math.Max(right, box.Right);
-            if (name.Length > 0) sight.Nearby.Add(name);
-            if (Words.IsStopNearby(name)) sight.IsWorking = true;
+            var type = one.Cached.ControlType;
+            if (type == ControlType.Button) buttons.Add(ControlOf(one));
+            else if (type == ControlType.Edit) fields.Add(ControlOf(one));
+            else if (Words.IsError(!string.IsNullOrWhiteSpace(one.Cached.Name) ? one.Cached.Name : TextIn(one))) sight.HasError = true;
         }
+        var composer = Composer.Find(fields, buttons, scale);
+        var field = composer == null ? null : composer.Field;
 
-        if (field != null)
+        // Chats in the sidebar can be named like these buttons.
+        foreach (var one in buttons.Where(one => composer == null || composer.IsInColumn(one, scale)))
         {
-            sight.HasCorner = true;
-            sight.CornerX = right + 10 * scale;
-            sight.CornerY = line.Top - 10 * scale;
+            if (Words.IsAway(one.Name) && IsUnder(one, field, scale)) sight.IsAway = true;
+            if (Words.IsStop(one.Name)) sight.IsWorking = true;
+            if (one.Name.Length < 60 && Words.IsAllow(one.Name)) sight.IsAsking = true;
         }
-        if (looks % 3 == 1) ReadNotices(area, line, scale);
+        if (composer != null)
+        {
+            sight.Nearby = composer.Buttons.Select(one => one.Name).Where(name => name.Length > 0).ToList();
+            if (sight.Nearby.Any(Words.IsStopNearby)) sight.IsWorking = true;
+            sight.HasCorner = true;
+            sight.CornerX = composer.Right + 10 * scale;
+            sight.CornerY = field.Top - 10 * scale;
+        }
+        // What was read on another page says nothing about this one.
+        if (looks % 3 == 1 || sight.Page != noticesFor) ReadNotices(area, field, scale);
+        noticesFor = sight.Page;
         sight.IsSpent = isSpent;
         sight.IsAway |= isAway;
         sight.IsCompacting = isCompacting;
         return sight;
     }
 
-    /// <summary>Right below the message box, not in a panel beside it.</summary>
-    static bool IsUnder(System.Windows.Rect box, System.Windows.Rect field, double scale)
+    static Control ControlOf(AutomationElement one)
     {
-        if (field.IsEmpty) return false;
+        var box = one.Cached.BoundingRectangle;
+        return new Control
+        {
+            Name = (one.Cached.Name ?? "").Trim(),
+            Left = box.Left, Top = box.Top, Right = box.Right, Bottom = box.Bottom,
+        };
+    }
+
+    /// <summary>Right below the message box, not in a panel beside it.</summary>
+    static bool IsUnder(Control box, Control field, double scale)
+    {
+        if (field == null) return false;
         var middle = (box.Top + box.Bottom) / 2;
         return middle > field.Bottom && middle < field.Bottom + 90 * scale
             && box.Left > field.Left - 70 * scale && box.Right < field.Right + 150 * scale;
     }
 
     /// <summary>Limit notices count only at the message box: in a message they are talk.</summary>
-    void ReadNotices(AutomationElement area, System.Windows.Rect field, double scale)
+    void ReadNotices(AutomationElement area, Control field, double scale)
     {
         var request = new CacheRequest { TreeScope = TreeScope.Element };
         request.Add(AutomationElement.NameProperty);
@@ -189,14 +198,15 @@ public sealed class Looker
         {
             foreach (AutomationElement one in area.FindAll(TreeScope.Descendants, Type(ControlType.Text)))
             {
-                var said = (one.Cached.Name ?? "").Trim();
-                var box = one.Cached.BoundingRectangle;
-                if (said.Length == 0 || box.IsEmpty) continue;
+                if (one.Cached.BoundingRectangle.IsEmpty) continue;
+                var box = ControlOf(one);
+                var said = box.Name;
+                if (said.Length == 0) continue;
                 if (Words.IsCompacting(said)) isCompacting = true;
                 if (Words.IsAway(said) && IsUnder(box, field, scale)) isAway = true;
                 var middle = (box.Top + box.Bottom) / 2;
-                var isNear = field.IsEmpty
-                    || (middle > field.Top - 170 * scale && middle < field.Bottom + 80 * scale);
+                var isNear = field != null && box.Right > field.Left && box.Left < field.Right
+                    && middle > field.Top - 170 * scale && middle < field.Bottom + 80 * scale;
                 if (isNear && Words.IsLimit(said)) isSpent = true;
             }
         }

@@ -25,18 +25,24 @@ public sealed class Whereabouts
 {
     bool isOurs;
     double? unknownSince = 0;
+    double seenAt;
 
     public void See(string page, bool hasMod, bool isAway, double now)
     {
         if (page == null) { if (unknownSince == null) unknownSince = now; return; }
         unknownSince = null;
+        seenAt = now;
         isOurs = Words.IsChat(page) || (Words.IsCode(page) && (isAway || Words.IsElsewhere(page) || !hasMod));
     }
 
     /// <summary>One look can fail while a page changes; that alone must not hide him.</summary>
     public bool IsOurs(double now) { return isOurs && !IsLost(now, 3); }
 
-    public bool IsLost(double now, double wait) { return unknownSince != null && now - unknownSince > wait; }
+    /// <summary>Also when a look hangs and never comes back.</summary>
+    public bool IsLost(double now, double wait)
+    {
+        return (unknownSince != null && now - unknownSince > wait) || now - seenAt > wait + 15;
+    }
 }
 
 /// <summary>Turns what is seen in the window into a mood. No clock of its own.</summary>
@@ -48,7 +54,8 @@ public sealed class Brain
 
     Mood seen = Mood.Idle, reaction;
     bool isBusy, hasFailed, hadError, isSpent;
-    double lastWork, quietSince, reactionUntil, poseUntil;
+    double lastWork, quietSince, reactionUntil;
+    double? poseUntil;
     string page;
     List<Mood> poses = new List<Mood>();
 
@@ -63,6 +70,8 @@ public sealed class Brain
         if (sight.Page != page)
         {
             if (page != null && page != "/new" && page != "/") isBusy = false;
+            // Nor is an error that stood there before a new fright.
+            if (page != null && page != "/new" && page != "/") hadError = sight.HasError;
             page = sight.Page;
         }
         seen = sight.IsAsking ? Mood.Wave : sight.IsCompacting ? Mood.Vacuum : sight.IsWorking ? Mood.Work : Mood.Idle;
@@ -96,18 +105,25 @@ public sealed class Brain
 
     void React(Mood mood, double until) { reaction = mood; reactionUntil = until; }
 
-    public void Pose(IEnumerable<Mood> moods, double now)
+    public void Pose(IEnumerable<Mood> moods)
     {
         poses = moods.ToList();
-        poseUntil = now + PoseFor;
+        // The clock starts once he is on screen: the menu takes Claude from the front.
+        poseUntil = null;
     }
 
     public Mood MoodAt(double now)
     {
-        if (poses.Count > 0 && now > poseUntil)
+        if (poses.Count > 0)
         {
-            poses.RemoveAt(0);
-            poseUntil = now + PoseFor;
+            if (poseUntil == null) poseUntil = now + PoseFor;
+            else if (now > poseUntil)
+            {
+                poses.RemoveAt(0);
+                poseUntil = now + PoseFor;
+                // Awake after the show, not straight to sleep.
+                if (poses.Count == 0) quietSince = now;
+            }
         }
         if (poses.Count > 0) return poses[0];
         if (seen == Mood.Wave) return Mood.Wave;
@@ -124,9 +140,19 @@ public static class Words
         return Regex.IsMatch(text ?? "", pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
+    /// <summary>
+    /// Clear enough to count anywhere on the page. A bare "Stop" is not: previews,
+    /// servers and background tasks have one too.
+    /// </summary>
     public static bool IsStop(string name)
     {
-        return Matches("^(stop|stopp(en)?|anhalten)$|stop (response|generating|claude)|(antwort|generierung|claude) (stoppen|anhalten|abbrechen)", name);
+        return Matches("stop (response|generating|claude)|(antwort|generierung|claude) (stoppen|anhalten|abbrechen)", name);
+    }
+
+    /// <summary>What only the message box has beside it.</summary>
+    public static bool IsSend(string name)
+    {
+        return IsStop(name) || Matches("^(stop|stopp(en)?|anhalten)$|^(send|senden)$|^send (a )?message|^nachricht senden|^(diktieren|dictate)|sprachmodus|voice mode", name);
     }
 
     /// <summary>Looser, for a button that sits at the message box itself.</summary>
@@ -152,9 +178,10 @@ public static class Words
         return text.Length < 250 && Matches(@"^you(.ve| have)? (hit|reached) (your (?!project|organi).{0,40}limit|a usage limit(?! recent))|^you(.re| are) out of (free|usage)|^your org(anization)? (is out of|has reached its spend)|^((usage|5-hour|24-hour|weekly|(org |organization |monthly )?(spend|usage)) )?limit reached(?!\. (this|you.re))|^out of (extra )?usage$|^du hast (dein|folgendes) (?!projekt).{0,40}limit(?! fast).{0,30} erreicht|^du hast bis .{0,40}keine kostenlosen|^(dein nutzungskontingent ist|kontingent) aufgebraucht|^das nutzungskontingent deiner|^deiner? organisation (hat (kein(e extra-| )nutzung|(ihr|das) ausgaben)|stehen keine nutz|ist das nutz)|^((nutzungs|ausgaben|(5|24)-stunden-|wöchentliches ))?limit erreicht(?!\. (dieses|du verwendest))", text);
     }
 
+    /// <summary>The whole notice with its dots, so talk of it in a chat does not count.</summary>
     public static bool IsCompacting(string text)
     {
-        return text.Length < 250 && Matches(@"^compacting( (our|the|this))?( (conversation|session|chat))?( so we can keep chatting)? ?(…|\.\.\.)|^komprimiere ?(…|\.\.\.)|^wir komprimieren unsere unterhaltung|^(sitzung|chat|unterhaltung) wird komprimiert", text);
+        return text.Length < 250 && Matches(@"^(compacting( (our|the|this))?( (conversation|session|chat))?( so we can keep chatting)?|komprimiere|wir komprimieren unsere unterhaltung, damit wir weiterchatten können|(sitzung|chat|unterhaltung) wird komprimiert) ?(…|\.\.\.)$", text);
     }
 
     public static bool IsCode(string page) { return Matches("^/(epitaxy|code)(/|$)", page); }
