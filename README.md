@@ -20,6 +20,18 @@ Eine kleine Pixel-Figur, die auf dem Eingabefeld von Claude sitzt und zeigt, was
 
 ![Clawd in allen acht Posen](vorschau.gif)
 
+## Kostüme
+
+![Fünf Clawds: Original, Mathe, Mechanik, Van Gogh und Code](kostueme.gif)
+
+Es gibt **Original**, **Mathe**, **Mechanik**, **Van Gogh** und **Code**. Clawd merkt sich die Auswahl.
+
+| Wo | So wählst du aus |
+|---|---|
+| Windows und Mac | im Menü von Clawd unter **Kostüm** |
+| Code-Tab | `/knolle mathe`, `/knolle mechanik`, `/knolle van gogh`, `/knolle code`, `/knolle original` |
+| Chrome | auf das Symbol der Erweiterung klicken, dann **Kostüm** |
+
 ## Herunterladen
 
 - **Windows 10 und 11:** [Clawd-Windows.zip](downloads/Clawd-Windows.zip)
@@ -27,7 +39,7 @@ Eine kleine Pixel-Figur, die auf dem Eingabefeld von Claude sitzt und zeigt, was
 
 Auf der verlinkten Seite oben rechts auf das Download-Symbol klicken. In jeder ZIP-Datei liegt eine `LIESMICH.txt` mit allen Schritten.
 
-Die Programme sind nicht bei Apple oder Microsoft signiert, deshalb warnt das System beim ersten Start. Wer das nicht möchte, kann sie aus dem Quelltext selbst bauen. Auf dem Mac braucht das Programm die Freigabe unter „Bedienungshilfen“, weil es die Knöpfe im Claude-Fenster lesen muss.
+Die Programme sind nicht bei Apple oder Microsoft signiert, deshalb warnt das System beim ersten Start. Wer das nicht möchte, kann sie aus dem Quelltext selbst bauen. Auf dem Mac braucht das Programm die Freigabe unter „Bedienungshilfen“, weil es die Knöpfe im Claude-Fenster lesen muss. Nach jeder neuen Version muss man sie neu erteilen.
 
 ## Nur der Code-Tab (Mod für Claude Code)
 
@@ -45,9 +57,7 @@ claude plugin install knolle --marketplace rookiememo20/clawd-figur
 
 In der Claude-App: neben dem Eingabefeld auf **+** klicken, dann **Plugins**, **Add marketplace** mit `rookiememo20/clawd-figur`, danach **Add plugin**.
 
-Befehle: `/knolle`, `/knolle demo`, `/knolle weg`
-
-Wer unter Windows auch das Programm nutzt, installiert die Mod besser mit `Code-Mod installieren.cmd` aus der ZIP-Datei. Sonst erkennt das Programm die Mod nicht, und im Code-Tab stehen zwei Clawds.
+Befehle: `/knolle`, `/knolle demo`, `/knolle weg` und die Kostüme von oben
 
 ## claude.ai in Chrome
 
@@ -56,7 +66,7 @@ Wer unter Windows auch das Programm nutzt, installiert die Mod besser mit `Code-
 
 ## Was die Figur liest
 
-Die Programme und die Chrome-Erweiterung suchen nach Knöpfen, dem Eingabefeld und Fehlermeldungen und vergleichen den sichtbaren Text mit festen Hinweisen der App. Sie speichern davon nichts und senden nichts.
+Die Programme und die Chrome-Erweiterung suchen nach Knöpfen, dem Eingabefeld und Fehlermeldungen und vergleichen den sichtbaren Text mit festen Hinweisen der App. Sie speichern davon nichts und senden nichts. Gespeichert wird nur die Auswahl des Kostüms und ob Clawd zu sehen ist.
 
 ## Ordner
 
