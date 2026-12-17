@@ -1,5 +1,6 @@
 ;(() => {
   const { scene, WIDTH, HEIGHT } = globalThis.clawdScene
+  const { dress } = globalThis.clawdCostumes
   const detect = globalThis.clawdDetect
 
   const PIXEL = 4
@@ -13,8 +14,8 @@
   const ALL = ['idle', 'asleep', 'work', 'cheer', 'shock', 'wave', 'spent', 'vacuum']
 
   const canvas = document.createElement('canvas')
-  canvas.width = WIDTH
-  canvas.height = HEIGHT
+  canvas.width = WIDTH * 2 // costumes are drawn twice as fine
+  canvas.height = HEIGHT * 2
   canvas.setAttribute('aria-hidden', 'true')
   Object.assign(canvas.style, {
     position: 'fixed',
@@ -38,6 +39,7 @@
   let quietSince = Date.now()
   let path = location.pathname
   let isShown = true
+  let costume = 'original'
   let tick = 0
   let notices = { isSpent: false, isCompacting: false }
   const seen = new WeakSet(detect.alerts())
@@ -88,6 +90,8 @@
     if (poses.length > 0 && now > poseUntil) {
       poses.shift()
       poseUntil = now + POSE_MS
+      // Awake after the show, not straight to sleep.
+      if (poses.length === 0) quietSince = now
     }
     if (poses.length > 0) return poses[0]
     if (base === 'wave') return base
@@ -110,8 +114,9 @@
   }
 
   const draw = now => {
-    pen.clearRect(0, 0, WIDTH, HEIGHT)
-    for (const { x, y, w, h, color } of scene(now, stillness.matches ? 0 : tick)) {
+    const at = stillness.matches ? 0 : tick
+    pen.clearRect(0, 0, canvas.width, canvas.height)
+    for (const { x, y, w, h, color } of dress(costume, scene(now, at), at)) {
       pen.fillStyle = color
       pen.fillRect(x, y, w, h)
     }
@@ -136,11 +141,13 @@
   }
   document.addEventListener('click', markStop, true)
 
-  chrome.storage.local.get({ isShown: true }, saved => {
+  chrome.storage.local.get({ isShown: true, costume }, saved => {
     isShown = saved.isShown
+    costume = saved.costume
   })
   chrome.storage.onChanged.addListener(changes => {
     if (changes.isShown) isShown = changes.isShown.newValue
+    if (changes.costume) costume = changes.costume.newValue
   })
   chrome.runtime.onMessage.addListener(message => {
     const wanted = message?.pose === 'demo' ? ALL : [message?.pose]

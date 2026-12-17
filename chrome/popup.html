@@ -6,8 +6,9 @@
     <style>
       :root { color-scheme: light dark; }
       body { width: 220px; margin: 12px; font: 14px system-ui, sans-serif; }
-      label { display: flex; justify-content: space-between; margin-bottom: 12px; }
+      label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
       div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      select { font: inherit; }
       button { font: inherit; padding: 6px; }
       [data-pose='demo'] { grid-column: 1 / -1; }
       p { margin: 10px 0 0; }
@@ -15,6 +16,9 @@
   </head>
   <body>
     <label>Figur zeigen <input id="shown" type="checkbox" /></label>
+    <label>Kostüm
+      <select id="costume"><option value="original">Original</option></select>
+    </label>
     <div>
       <button data-pose="demo">Alle Posen zeigen</button>
       <button data-pose="idle">Warten</button>
@@ -27,6 +31,7 @@
       <button data-pose="vacuum">Saugen</button>
     </div>
     <p id="note" role="status"></p>
+    <script src="costumes.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

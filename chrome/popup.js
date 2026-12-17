@@ -1,9 +1,18 @@
 const shown = document.getElementById('shown')
 const note = document.getElementById('note')
 
-chrome.storage.local.get({ isShown: true }, saved => {
+const costume = document.getElementById('costume')
+
+for (const [name, { title }] of Object.entries(globalThis.clawdCostumes.COSTUMES)) {
+  costume.add(new Option(title, name))
+}
+chrome.storage.local.get({ isShown: true, costume: 'original' }, saved => {
   shown.checked = saved.isShown
+  costume.value = saved.costume
 })
+costume.addEventListener('change', () =>
+  chrome.storage.local.set({ costume: costume.value }),
+)
 shown.addEventListener('change', () =>
   chrome.storage.local.set({ isShown: shown.checked }),
 )

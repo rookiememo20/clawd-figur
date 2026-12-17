@@ -9,7 +9,7 @@ globalThis.clawdDetect = (() => {
 
   // The site's own notices, English and German, from their first word on.
   const LIMIT = /^you(.ve| have)? (hit|reached) (your (?!project|organi).{0,40}limit|a usage limit(?! recent))|^you(.re| are) out of (free|usage)|^your org(anization)? (is out of|has reached its spend)|^((usage|5-hour|24-hour|weekly|(org |organization |monthly )?(spend|usage)) )?limit reached(?!\. (this|you.re))|^out of (extra )?usage$|^du hast (dein|folgendes) (?!projekt).{0,40}limit(?! fast).{0,30} erreicht|^du hast bis .{0,40}keine kostenlosen|^(dein nutzungskontingent ist|kontingent) aufgebraucht|^das nutzungskontingent deiner|^deiner? organisation (hat (kein(e extra-| )nutzung|(ihr|das) ausgaben)|stehen keine nutz|ist das nutz)|^((nutzungs|ausgaben|(5|24)-stunden-|wöchentliches ))?limit erreicht(?!\. (dieses|du verwendest))/i
-  const COMPACTING = /^compacting( (our|the|this))?( (conversation|session|chat))?( so we can keep chatting)? ?(…|\.\.\.)|^komprimiere ?(…|\.\.\.)|^wir komprimieren unsere unterhaltung|^(sitzung|chat|unterhaltung) wird komprimiert/i
+  const COMPACTING = /^(compacting( (our|the|this))?( (conversation|session|chat))?( so we can keep chatting)?|komprimiere|wir komprimieren unsere unterhaltung, damit wir weiterchatten können|(sitzung|chat|unterhaltung) wird komprimiert) ?(…|\.\.\.)$/i
 
   const isVisible = node => {
     const box = node.getBoundingClientRect()
