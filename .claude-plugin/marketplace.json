@@ -5,7 +5,7 @@
     {
       "name": "knolle",
       "source": "./code-mod",
-      "description": "Clawd als kleine Pixel-Figur auf dem Eingabefeld, die zeigt, was Claude gerade macht"
+      "description": "Clawd as a small pixel figure on the message box that shows what Claude is doing"
     }
   ]
 }
