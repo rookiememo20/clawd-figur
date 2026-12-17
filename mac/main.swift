@@ -3,6 +3,7 @@ import ServiceManagement
 
 let claudeId = "com.anthropic.claudefordesktop"
 let pixel: CGFloat = 4
+let costumeKey = "costume"
 let size = NSSize(width: CGFloat(Scene.width) * pixel, height: CGFloat(Scene.height) * pixel)
 
 /// A line over the figure, shown only while something keeps him from seeing.
@@ -55,6 +56,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     all.addSubview(view)
     all.addSubview(hint)
     panel.contentView = all
+
+    view.costume = Costume.named(UserDefaults.standard.string(forKey: costumeKey))
 
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     item.button?.title = "▞▚"
@@ -162,6 +165,13 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.removeAllItems()
     add(menu, "Figur zeigen", #selector(toggle)).state = isHidden ? .off : .on
     if Looker.isTrusted { add(menu, "Alle Posen zeigen", #selector(demo)) }
+    let costumes = NSMenu()
+    for one in Costume.all {
+      let row = add(costumes, one.title, #selector(wear))
+      row.representedObject = one.id
+      row.state = one.id == view.costume.id ? .on : .off
+    }
+    menu.addItem(withTitle: "Kostüm", action: nil, keyEquivalent: "").submenu = costumes
     menu.addItem(.separator())
     if Looker.isTrusted {
       menu.addItem(withTitle: "Reaktionen sind an", action: nil, keyEquivalent: "")
@@ -193,9 +203,14 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   @objc private func toggle() { isHidden.toggle() }
+  @objc private func wear(_ from: NSMenuItem) {
+    view.costume = Costume.named(from.representedObject as? String)
+    isHidden = false
+    UserDefaults.standard.set(view.costume.id, forKey: costumeKey)
+  }
   @objc private func demo() {
     isHidden = false
-    brain.pose(Mood.allCases, at: Date().timeIntervalSince1970)
+    brain.pose(Mood.allCases)
   }
   @objc private func trust() { Looker.askForTrust() }
   @objc private func login() {

@@ -145,11 +145,13 @@ enum Scene {
 final class FigureView: NSView {
   var mood = Mood.idle
   var tick = 0
+  var costume = Costume.original
   override var isFlipped: Bool { true }
 
   override func draw(_ dirtyRect: NSRect) {
-    let pixel = bounds.width / CGFloat(Scene.width)
-    for one in Scene.blocks(mood, tick) {
+    // Costumes are drawn on a grid twice as fine as the scene.
+    let pixel = bounds.width / CGFloat(Scene.width) / 2
+    for one in costume.dress(Scene.blocks(mood, tick), tick) {
       NSColor(
         srgbRed: CGFloat(one.color >> 16 & 255) / 255,
         green: CGFloat(one.color >> 8 & 255) / 255,

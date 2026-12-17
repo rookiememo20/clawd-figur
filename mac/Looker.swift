@@ -8,6 +8,7 @@ final class Looker {
   private var area: AXUIElement?
   private var pid: pid_t = 0
   private var looks = 0
+  private var noticesFor: String?
   private var notices = (isSpent: false, isCompacting: false)
 
   static var isTrusted: Bool { AXIsProcessTrusted() }
@@ -45,29 +46,28 @@ final class Looker {
       texts = all.filter { ["AXTextArea", "AXTextField"].contains(value($0, kAXRoleAttribute) ?? "") }
       buttons = all.filter { value($0, kAXRoleAttribute) == "AXButton" }
     }
-    let fields = texts.compactMap(frame).filter { $0.width > 200 }
-    let field = fields.max { $0.maxY < $1.maxY }
-
-    var right = field?.maxX ?? 0
-    for button in buttons {
-      let name = self.name(button)
-      let isStop = Words.isStop(name), isAllow = name.count < 60 && Words.isAllow(name)
-      let box = frame(button)
-      let isVisible = (box?.width ?? 0) > 0 && (box?.height ?? 0) > 0
-      if isVisible && isStop { sight.isWorking = true }
-      if isVisible && isAllow { sight.isAsking = true }
-      if let field, let box, box.minX >= field.minX, abs(box.midY - field.midY) < 60 {
-        right = max(right, box.maxX)
-        if isVisible && !name.isEmpty { sight.nearby.append(name) }
-        if isVisible && Words.isStopNearby(name) { sight.isWorking = true }
-      }
+    let seen = buttons.compactMap { one -> Composer.Button? in
+      guard let box = frame(one), box.width > 0, box.height > 0 else { return nil }
+      return (name(one), box)
     }
-    if let field { sight.corner = CGPoint(x: right + 10, y: field.minY - 10) }
+    let composer = Composer.find(texts.compactMap(frame), seen)
+    // Chats in the sidebar can be named like these buttons.
+    let near = seen.filter { composer?.isInColumn($0.frame) ?? true }
+    sight.isWorking = near.contains { Words.isStop($0.name) }
+    sight.isAsking = near.contains { $0.name.count < 60 && Words.isAllow($0.name) }
+    let field = composer?.field
+    if let composer {
+      sight.nearby = composer.buttons.map(\.name).filter { !$0.isEmpty }
+      if sight.nearby.contains(where: Words.isStopNearby) { sight.isWorking = true }
+      sight.corner = CGPoint(x: composer.right + 10, y: composer.field.minY - 10)
+    }
 
     sight.hasError = search(area, "AXLiveRegionSearchKey", 20).contains {
       value($0, kAXSubroleAttribute) == "AXApplicationAlert" && Words.isError(text($0, 5))
     }
-    if looks % 3 == 1 { notices = readNotices(area, field) }
+    // What was read on another page says nothing about this one.
+    if looks % 3 == 1 || sight.page != noticesFor { notices = readNotices(area, field) }
+    noticesFor = sight.page
     sight.isSpent = notices.isSpent
     sight.isCompacting = notices.isCompacting
 
@@ -87,7 +87,9 @@ final class Looker {
     }
     let isSpent = has(["limit", "usage", "kontingent", "nutzung", "free", "kostenlos"]) { said, box in
       Words.isLimit(said)
-        && (field.map { box.midY > $0.minY - 170 && box.midY < $0.maxY + 80 } ?? true)
+        && (field.map {
+          box.maxX > $0.minX && box.minX < $0.maxX && box.midY > $0.minY - 170 && box.midY < $0.maxY + 80
+        } ?? false)
     }
     return (isSpent, has(["compacting", "komprimier"]) { said, _ in Words.isCompacting(said) })
   }

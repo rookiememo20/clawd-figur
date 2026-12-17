@@ -42,6 +42,26 @@ func selfTest() {
   check("Arbeit geht vor", brain.mood(at: 901), .work)
   brain.see(Sight(page: "/chat/b"), at: 910)
   check("wieder frisch", brain.mood(at: 911), .idle)
+  brain.pose([.cheer, .wave])
+  check("Pose 1", brain.mood(at: 2000), .cheer)
+  check("Pose 2", brain.mood(at: 2004.1), .wave)
+  check("nach der Vorschau wach", brain.mood(at: 2008.2), .idle)
+  brain.see(Sight(hasError: true, page: "/chat/c"), at: 2010)
+  check("alter Fehler im anderen Chat", brain.mood(at: 2010), .idle)
+  let box = CGRect(x: 895, y: 1322, width: 635, height: 32)
+  let send: Composer.Button = ("Senden", CGRect(x: 1540, y: 1322, width: 27, height: 32))
+  let pane: Composer.Button = ("Stopp", CGRect(x: 1700, y: 1325, width: 60, height: 25))
+  let found = Composer.find([CGRect(x: 1700, y: 1360, width: 800, height: 30), box], [pane, send])
+  if found?.right != 1567 || found?.buttons.count != 1 || found?.field != box {
+    failed += 1
+    print("FAIL Vorschau neben dem Chat")
+  }
+  if found?.isInColumn(CGRect(x: 10, y: 400, width: 290, height: 30)) != false
+    || found?.isInColumn(CGRect(x: 1400, y: 1200, width: 100, height: 30)) != true
+  {
+    failed += 1
+    print("FAIL Chatname in der Seitenleiste")
+  }
   brain.canSee = false
   check("blind schläft er nicht ein", brain.mood(at: 900), .idle)
   for (name, want) in [("Claude stoppen", true), ("Stopp", true), ("Aufnahme stoppen", false), ("Senden", false)]
@@ -50,8 +70,8 @@ func selfTest() {
     print("FAIL Knopf am Feld:", name)
   }
   for (name, want) in [
-    ("Antwort stoppen", true), ("Stop response", true), ("Stopp", true),
-    ("Stoppuhr bauen", false), ("Abbrechen", false),
+    ("Antwort stoppen", true), ("Stop response", true), ("Claude-Antwort stoppen", true),
+    ("Stopp", false), ("Stoppuhr bauen", false), ("Abbrechen", false),
   ] where Words.isStop(name) != want {
     failed += 1
     print("FAIL Stopp-Knopf:", name)
@@ -77,7 +97,7 @@ func selfTest() {
   place.see("/epitaxy/local_1", at: 21)
   check("im Code-Tab weg", place.isChat(at: 21), false)
   for (page, want) in [
-    ("/chat/abc", true), ("/new", true), ("/project/x", true),
+    ("/chat/abc", true), ("/new", true), ("/project/x", true), ("/cowork/a", true), ("/task/new", true),
     ("/code/session", false), ("/epitaxy/local_1", false), ("/", false), ("/chats-x", false),
   ] where Words.isChat(page) != want {
     failed += 1
@@ -87,11 +107,14 @@ func selfTest() {
 }
 
 func snapshot(to path: String) {
-  let sheet = NSView(frame: NSRect(x: 0, y: 0, width: Mood.allCases.count * 130, height: 110))
-  for (i, mood) in Mood.allCases.enumerated() {
-    let one = FigureView(frame: NSRect(x: 9 + i * 130, y: 11, width: 112, height: 88))
-    one.mood = mood
-    sheet.addSubview(one)
+  let sheet = NSView(frame: NSRect(x: 0, y: 0, width: Mood.allCases.count * 130, height: 110 * Costume.all.count))
+  for (row, costume) in Costume.all.reversed().enumerated() {
+    for (i, mood) in Mood.allCases.enumerated() {
+      let one = FigureView(frame: NSRect(x: 9 + i * 130, y: 11 + row * 110, width: 112, height: 88))
+      one.mood = mood
+      one.costume = costume
+      sheet.addSubview(one)
+    }
   }
   let image = sheet.bitmapImageRepForCachingDisplay(in: sheet.bounds)!
   sheet.cacheDisplay(in: sheet.bounds, to: image)

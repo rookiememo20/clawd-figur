@@ -15,7 +15,7 @@ struct Brain {
   private var isSpent = false
   private var reaction: (mood: Mood, until: Double)?
   private var poses: [Mood] = []
-  private var poseUntil = 0.0
+  private var poseUntil: Double?
   private var quietSince: Double
 
   /// False while the window cannot be read: then he only waits, since sleep
@@ -27,7 +27,11 @@ struct Brain {
   mutating func see(_ seen: Sight, at now: Double) {
     // Leaving a running chat for another is not the end of its answer.
     if seen.page != page {
-      if let page, page != "/new", page != "/" { isBusy = false }
+      if let page, page != "/new", page != "/" {
+        isBusy = false
+        // Nor is an error that stood there before a new fright.
+        hadError = seen.hasError
+      }
       page = seen.page
     }
     base = seen.isAsking ? .wave : seen.isCompacting ? .vacuum : seen.isWorking ? .work : .idle
@@ -57,15 +61,21 @@ struct Brain {
     }
   }
 
-  mutating func pose(_ moods: [Mood], at now: Double) {
+  mutating func pose(_ moods: [Mood]) {
     poses = moods
-    poseUntil = now + Brain.poseFor
+    // The clock starts once he is on screen.
+    poseUntil = nil
   }
 
   mutating func mood(at now: Double) -> Mood {
-    if !poses.isEmpty && now > poseUntil {
-      poses.removeFirst()
-      poseUntil = now + Brain.poseFor
+    if !poses.isEmpty {
+      if poseUntil == nil { poseUntil = now + Brain.poseFor }
+      if let until = poseUntil, now > until {
+        poses.removeFirst()
+        poseUntil = now + Brain.poseFor
+        // Awake after the show, not straight to sleep.
+        if poses.isEmpty { quietSince = now }
+      }
     }
     if let pose = poses.first { return pose }
     if base == .wave { return .wave }
@@ -109,10 +119,19 @@ enum Words {
   static func matches(_ pattern: String, _ text: String) -> Bool {
     text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
   }
+  /// Clear enough to count anywhere on the page. A bare "Stop" is not: previews,
+  /// servers and background tasks have one too.
   static func isStop(_ name: String) -> Bool {
     matches(
-      "^(stop|stopp(en)?|anhalten)$|stop (response|generating|claude)|(antwort|generierung|claude) (stoppen|anhalten|abbrechen)",
+      "stop (response|generating|claude)|(antwort|generierung|claude) (stoppen|anhalten|abbrechen)",
       name)
+  }
+  /// What only the message box has beside it.
+  static func isSend(_ name: String) -> Bool {
+    isStop(name)
+      || matches(
+        "^(stop|stopp(en)?|anhalten)$|^(send|senden)$|^send (a )?message|^nachricht senden|^(diktieren|dictate)|sprachmodus|voice mode",
+        name)
   }
   /// Looser, for a button that sits at the message box itself.
   static func isStopNearby(_ name: String) -> Bool {
@@ -138,12 +157,12 @@ enum Words {
   static func isCompacting(_ text: String) -> Bool {
     text.count < 250
       && matches(
-        "^compacting( (our|the|this))?( (conversation|session|chat))?( so we can keep chatting)? ?(…|\\.\\.\\.)|^komprimiere ?(…|\\.\\.\\.)|^wir komprimieren unsere unterhaltung|^(sitzung|chat|unterhaltung) wird komprimiert",
+        "^(compacting( (our|the|this))?( (conversation|session|chat))?( so we can keep chatting)?|komprimiere|wir komprimieren unsere unterhaltung, damit wir weiterchatten können|(sitzung|chat|unterhaltung) wird komprimiert) ?(…|\\.\\.\\.)$",
         text)
   }
   /// Chat alone: the Code tab has its own figure, the mod's. Naming the chat
   /// pages, not the others, keeps him off any page not thought of.
   static func isChat(_ page: String) -> Bool {
-    matches("^/(chat|new|project|projects)(/|$)", page)
+    matches("^/(chat|new|projects?|cowork|task)(/|$)", page)
   }
 }
