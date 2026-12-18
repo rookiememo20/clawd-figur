@@ -1,5 +1,5 @@
 {
   "windows": { "version": "0.6.0", "sha256": "3ec9487fa54f7825ea0cb1b9ebb8f65d5dba648f5e454407c72b541833c55596" },
-  "mac": { "version": "0.6.0" },
+  "mac": { "version": "0.6.1" },
   "chrome": { "version": "0.5.0" }
 }
