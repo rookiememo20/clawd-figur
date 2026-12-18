@@ -13,12 +13,15 @@ cat > "$app/Contents/Info.plist" <<'P'
   <key>CFBundleName</key><string>Clawd-Figur</string>
   <key>CFBundleExecutable</key><string>Clawd-Figur</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.6.0</string>
-  <key>CFBundleVersion</key><string>7</string>
+  <key>CFBundleShortVersionString</key><string>0.6.1</string>
+  <key>CFBundleVersion</key><string>8</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
 </dict></plist>
 P
 xcrun swiftc -swift-version 5 -O -target arm64-apple-macosx13.0 -o "$app/Contents/MacOS/Clawd-Figur" *.swift
-codesign --force --sign - "$app"
+# A certificate of your own named "Clawd Signatur" keeps the Accessibility
+# permission across versions; without one each build gets a signature of its own.
+id=$(security find-identity -p codesigning 2>/dev/null | awk '/"Clawd Signatur"/ { print $2; exit }')
+codesign --force --sign "${id:--}" "$app"
 echo "Fertig: $app"
