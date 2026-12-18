@@ -41,7 +41,7 @@ Es gibt **Original**, **Mathe**, **Mechanik**, **Van Gogh** und **Code**. Clawd 
 
 Auf der verlinkten Seite oben rechts auf das Download-Symbol klicken. In jeder ZIP-Datei liegt eine `LIESMICH.txt` mit allen Schritten. Die Texte von Clawd sind auf Deutsch, wenn dein Gerät auf Deutsch eingestellt ist, sonst auf Englisch.
 
-Die Programme sind nicht bei Apple oder Microsoft signiert, deshalb warnt das System beim ersten Start. Wer das nicht möchte, kann sie aus dem Quelltext selbst bauen. Auf dem Mac braucht das Programm die Freigabe unter „Bedienungshilfen“, weil es die Knöpfe im Claude-Fenster lesen muss. Nach jeder neuen Version muss man sie neu erteilen.
+Die Programme sind nicht bei Apple oder Microsoft signiert, deshalb warnt das System beim ersten Start. Wer das nicht möchte, kann sie aus dem Quelltext selbst bauen. Auf dem Mac braucht das Programm die Freigabe unter „Bedienungshilfen“, weil es die Knöpfe im Claude-Fenster lesen muss. Ab Version 0.6.1 trägt die Mac-App immer dieselbe Unterschrift und behält die Freigabe bei Updates. Wer von einer älteren Version kommt, entfernt Clawd-Figur dort einmal mit „−“ und fügt es neu hinzu.
 
 ### Updates
 

@@ -43,7 +43,7 @@ There are **Original**, **Math**, **Mechanic**, **Van Gogh** and **Code**. Clawd
 
 On the linked page, click the download icon at the top right. Each ZIP file has a `README.txt` with all the steps. Clawd speaks German on devices set to German and English everywhere else.
 
-The programs are not signed with Apple or Microsoft, so your system warns you at the first start. If you prefer, you can build them from the source yourself. On the Mac, the app needs permission under **Accessibility**, because it has to read the buttons in the Claude window. You have to give it again after every new version.
+The programs are not signed with Apple or Microsoft, so your system warns you at the first start. If you prefer, you can build them from the source yourself. On the Mac, the app needs permission under **Accessibility**, because it has to read the buttons in the Claude window. From version 0.6.1 on, the Mac app always carries the same signature, so it keeps this permission across updates. Coming from an older version, remove Clawd-Figur there with "−" once and add it again.
 
 ### Updates
 
