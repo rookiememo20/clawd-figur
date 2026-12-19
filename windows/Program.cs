@@ -96,6 +96,13 @@ sealed class Figure : Pane
     /// <summary>The one to look at and to open while another program is in front.</summary>
     IntPtr lastClaude;
     bool isOff, hasWarned, isUpdating;
+    /// <summary>Another program is in front, and his place at Claude's message box is still in view.</summary>
+    bool isBeside;
+    /// <summary>He stays though nothing of Claude is in view, as the person wants him always there.</summary>
+    bool isStaying;
+    bool isAlways = Stored("isAlways") == "1";
+    /// <summary>He had a place as Claude was last seen: only then he can stay there.</summary>
+    bool hadPlace;
     int tick;
     static string lastTrouble = "-";
     double lookMs;
@@ -202,7 +209,10 @@ sealed class Figure : Pane
             Behind();
             return;
         }
-        if (!toy.IsHeld) peek.Front();
+        if (!toy.IsHeld)
+        {
+            if (isBeside || isStaying) Behind(); else peek.Front();
+        }
 
         if (toy.IsOut) toy.Ledges = Ledges();
         toy.BeatOn();
@@ -211,6 +221,8 @@ sealed class Figure : Pane
         brain.IsStudying = focusEnds > Clock;
         brain.Told = told != null && told.IsFresh(Clock) ? told.Mood : (Mood?)null;
         mood = brain.MoodAt(Now);
+        // Minimized, Claude shows nothing: he rather waits than works for ever.
+        if (isStaying && brain.Told == null && !Native.IsOpen(lastClaude) && (mood == Mood.Work || mood == Mood.Wave || mood == Mood.Vacuum)) mood = Mood.Idle;
         if (brain.Done > counted) Reward();
         if (tick % 7 == 3) Hear();
         if (tick % 7 == 1) DressUp();
@@ -226,12 +238,22 @@ sealed class Figure : Pane
     bool FindPlace()
     {
         var window = isOff ? IntPtr.Zero : ClaudeInFront();
+        isStaying = false;
+        isBeside = window == IntPtr.Zero && !isOff && IsInSight();
+        // Looking in from the side of the screen he is not here as well.
+        if (isBeside && peek.Since != null)
+        {
+            isBeside = false;
+            return GoAway();
+        }
+        if (isBeside) window = lastClaude;
         Native.Rect box;
         if (window == IntPtr.Zero || !Native.GetFrame(window, out box)
             || box.Width < 400 || box.Height < 300)
         {
             frontSince = null;
-            return GoAway();
+            isBeside = false;
+            return Stays() || GoAway();
         }
         if (frontSince == null) frontSince = Now;
         scale = Native.ScaleOf(window);
@@ -239,7 +261,8 @@ sealed class Figure : Pane
         var session = place.SessionAt(Now);
         told = ToldOf(session);
         toldOf = session;
-        if (!IsHere)
+        hadPlace = IsHere;
+        if (!hadPlace)
         {
             if (place.IsLost(Now, 20) && Now - frontSince > 20) Warn();
             return GoAway();
@@ -255,6 +278,28 @@ sealed class Figure : Pane
         // He stands on the message box he sees, or nowhere. One look that
         // missed it must not end a game or a walk.
         return (toy.IsMoving || toy.IsGrabbed) && Visible || GoAway();
+    }
+
+    /// <summary>Whether a person sees the spot where he stands, though another program is in front.</summary>
+    bool IsInSight()
+    {
+        Native.Rect box;
+        if (!Native.IsOpen(lastClaude) || !Native.GetFrame(lastClaude, out box)) return false;
+        int width = Scene.Width * Dot, height = Scene.Height * Dot;
+        // Sized anew he has no spot yet: then the middle of the window has to do.
+        return Native.IsSeen(lastClaude, cornerFor == new Size(box.Width, box.Height)
+            ? new Rectangle(box.Left + corner.X - Scaled(12) - width, box.Top + corner.Y - height, width, height)
+            : new Rectangle(box.Left + box.Width / 2, box.Top + box.Height / 2, 1, 1), OwnId);
+    }
+
+    /// <summary>Always there, if so wished: where he stood last, over whatever is in front.</summary>
+    bool Stays()
+    {
+        if (!isAlways || isOff || !hadPlace || peek.Since != null || Native.IsPresenting()) return false;
+        // That screen may be gone.
+        if (!Screen.FromPoint(home).Bounds.Contains(home.X - 1, home.Y - 1)) return false;
+        told = ToldOf(toldOf);
+        return isStaying = true;
     }
 
     string toldOf;
@@ -328,7 +373,8 @@ sealed class Figure : Pane
         var front = Native.GetForegroundWindow();
         var isElsewhere = front != IntPtr.Zero && claude == IntPtr.Zero && !Native.IsTaskbar(front);
         if (claude != IntPtr.Zero && tick % 7 == 5) ReadNotes();
-        var isQuiet = isOff || isSilent || !Feature.Peek.IsOpen;
+        // Staying he has to know what Claude does, also where he is not to look in.
+        var isQuiet = isOff || (!isStaying && !CanLookIn);
         if (isQuiet || claude != IntPtr.Zero) peek.Front();
         // The taskbar or nothing at all in front says nothing.
         if (!isElsewhere || isQuiet) return;
@@ -338,13 +384,22 @@ sealed class Figure : Pane
         if (tick % 5 == 0) foreach (var one in ReadNotes()) LookIn(one);
         var news = peek.Hears(brain.Counts);
         if (news != null) LookIn(news.Value);
-        if (lastClaude != IntPtr.Zero && peek.WantsLook(brain.IsBusy, Now, meter.IsHigh)) Look(lastClaude, new Native.Rect(), true);
+        // In view it is looked at anyway.
+        if (!isBeside && lastClaude != IntPtr.Zero && peek.WantsLook(brain.IsBusy, Now, meter.IsHigh)) Look(lastClaude, new Native.Rect(), true);
     }
+
+    bool CanLookIn { get { return !isSilent && Feature.Peek.IsOpen; } }
 
     void LookIn(News news, bool isTrial = false)
     {
         // Not into a game or a talk before people.
-        if (!isTrial && Native.IsPresenting()) return;
+        if (!isTrial && (!CanLookIn || Native.IsPresenting())) return;
+        // On the screen the person is at he stands already, and tells it there.
+        if (!isTrial && (isBeside || isStaying) && Screen.FromPoint(Cursor.Position).Bounds == Screen.FromPoint(new Point(home.X - 1, home.Y - 1)).Bounds)
+        {
+            if (isStaying || (news != News.Done && news != News.Failed && news != News.Asks)) Speak(news.TextOf());
+            return;
+        }
         peek.Call(news, Now, isTrial);
         if (peek.Since == null || slide.Enabled) return;
         guestAt = Screen.FromPoint(Cursor.Position);
@@ -894,7 +949,7 @@ sealed class Figure : Pane
             return;
         }
         sight = found;
-        ReadLimit(found, false);
+        ReadLimit(found, peek.IsBehind);
         var isTold = IsTold(found);
         brain.See(found, Now, isTold);
         if (isTold) footing.See(found.HasCorner, told != null && told.IsAsking, Now);
@@ -1066,6 +1121,7 @@ sealed class Figure : Pane
         menu.Add(Local.Of("Copy diagnostics", "Diagnose kopieren"), null, (s, e) => CopyReport());
         menu.Add(new ToolStripSeparator());
         if (Feature.Peek.IsOpen) ((ToolStripMenuItem)menu.Add(Local.Of("Look in when Claude is done or needs me", "Reingucken, wenn Claude fertig ist oder mich braucht"), null, (s, e) => Turn(ref isSilent, "isSilent"))).Checked = !isSilent;
+        ((ToolStripMenuItem)menu.Add(Local.Of("Always there, also over other programs", "Immer da, auch über anderen Programmen"), null, (s, e) => Turn(ref isAlways, "isAlways"))).Checked = isAlways;
         ((ToolStripMenuItem)menu.Add(Local.Of("Start with Windows", "Mit Windows starten"), null, (s, e) => ToggleStart())).Checked = StartsWithWindows();
         menu.Add(isUpdating ? Local.Of("Updating …", "Update läuft …") : Local.Of("Check for updates", "Nach Update suchen"), null, (s, e) => Update()).Enabled = !isUpdating;
         menu.Add(Local.Of("Quit", "Beenden"), null, (s, e) => { tray.Visible = false; Application.Exit(); });
@@ -1377,17 +1433,41 @@ static class Native
         var all = new List<Rectangle>();
         EnumWindows((one, data) =>
         {
-            uint id;
-            Rect box;
-            if (!IsOpen(one) || IsTaskbar(one)) return true;
-            GetWindowThreadProcessId(one, out id);
-            var name = ClassOf(one);
-            // Not his own, not the desktop, and nothing that lets clicks through or has no place of its own.
-            if (id == own || name == "Progman" || name == "WorkerW" || (StyleOf(one, -20) & (0x20 | 0x80 | 0x8000000)) != 0) return true;
-            if (GetFrame(one, out box) && box.Width > 0 && box.Height > 40) all.Add(new Rectangle(box.Left, box.Top, box.Width, box.Height));
+            Rectangle box;
+            if (IsSolid(one, own, out box)) all.Add(box);
             return true;
         }, IntPtr.Zero);
         return all;
+    }
+
+    static bool IsSolid(IntPtr one, uint own, out Rectangle frame)
+    {
+        uint id;
+        Rect box;
+        frame = Rectangle.Empty;
+        if (!IsOpen(one) || IsTaskbar(one)) return false;
+        GetWindowThreadProcessId(one, out id);
+        var name = ClassOf(one);
+        // Not his own, not the desktop, and nothing that lets clicks through or has no place of its own.
+        if (id == own || name == "Progman" || name == "WorkerW" || (StyleOf(one, -20) & (0x20 | 0x80 | 0x8000000)) != 0) return false;
+        if (!GetFrame(one, out box) || box.Width <= 0 || box.Height <= 40) return false;
+        frame = new Rectangle(box.Left, box.Top, box.Width, box.Height);
+        return true;
+    }
+
+    /// <summary>Whether no window in front of this one covers that place in it.</summary>
+    public static bool IsSeen(IntPtr window, Rectangle place, uint own)
+    {
+        bool isThere = false, isCovered = false;
+        // The front one first.
+        EnumWindows((one, data) =>
+        {
+            Rectangle box;
+            if (one == window) isThere = true;
+            else isCovered = IsSolid(one, own, out box) && box.IntersectsWith(place);
+            return !isThere && !isCovered;
+        }, IntPtr.Zero);
+        return isThere;
     }
 
     /// <summary>In a folder of his own among the pictures.</summary>
