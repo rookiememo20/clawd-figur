@@ -49,11 +49,13 @@ Ab 25. Dezember kennt er die Jahreszeiten, mit Schnee im Winter, und ab 17. Janu
 
 **Ab 28. Dezember sagt er dir Bescheid, wenn Claude fertig ist oder dich braucht.** Bist du gerade in einem anderen Programm, guckt er mit der Mac-App oder der Windows-App schräg um den rechten Bildschirmrand und winkt, sobald Claude fertig ist. Er kommt auch, wenn Claude auf deine Antwort wartet, wenn etwas schiefging, wenn dein Nutzungslimit fast aufgebraucht ist und wenn es neu startet. Ein Klick auf ihn bringt dich zurück zu Claude. Für den Code-Tab brauchst du dazu auch die Mod. Einen Chat, der am Mac ganz von anderen Fenstern verdeckt oder minimiert ist, kann er nicht sehen. Ausschalten kannst du das in seinem Menü.
 
+**Unter Windows bleibt er da, auch wenn du in einem anderen Programm arbeitest** (ab 0.15.1), solange du seinen Platz noch siehst, zum Beispiel auf dem zweiten Bildschirm. Soll er immer bleiben, schalte in seinem Menü **Immer da, auch über anderen Programmen** ein.
+
 | Wo | Was geht |
 |---|---|
 | Code-Tab, mit der Mod | alles außer Werfen (zu deiner Musik tanzen am Mac; unter Windows zusammen mit der App), dazu ab 7. Januar kleine Clawds für die Helfer von Claude und Posen fürs Suchen, Surfen, Bauen und Testen |
 | Normaler Chat, mit der Mac-App oder der Windows-App | alles aus der Tabelle oben, und du kannst ihn über den ganzen Bildschirm tragen |
-| Code-Tab, mit Mod und App | beides zusammen: Die App übernimmt ihn, also kannst du ihn auch dort tragen und werfen. Er ist dann da, solange Claude vorne ist |
+| Code-Tab, mit Mod und App | beides zusammen: Die App übernimmt ihn, also kannst du ihn auch dort tragen und werfen. Er ist dann da, solange Claude vorne ist, unter Windows auch, solange du seinen Platz noch siehst |
 | Chrome | die Posen und Kostüme, das Spielen kommt später |
 
 ## Kostüme

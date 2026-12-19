@@ -49,11 +49,13 @@ From December 25 on he knows the seasons, with snow in winter, and from January 
 
 **He tells you when Claude is done or needs you, from December 28 on.** While you are in another program, the Mac app and the Windows app let him look in from the right side of the screen and wave when Claude has finished. He also comes when Claude waits for your answer, when something went wrong, when your usage limit is almost used up and when it starts anew. Click him to get back to Claude. For the Code tab this needs the mod as well. A chat that is completely hidden behind other windows on a Mac, or minimized, cannot be seen by him. You can turn this off in his menu.
 
+**On Windows he stays while you work in another program** (from 0.15.1 on), as long as you still see his place, for example on a second screen. To keep him there always, turn on **Always there, also over other programs** in his menu.
+
 | Where | What works |
 |---|---|
 | Code tab, with the mod | everything but throwing (dancing to your music on the Mac; on Windows together with the app), plus, from January 7 on, small Clawds for Claude's helpers and poses for searching, surfing, building and testing |
 | Normal chat, with the Mac app or the Windows app | everything in the table above, and you can carry him across the whole screen |
-| Code tab, with the mod and the app | both together: the app takes him over, so you can carry and throw him there too. He is then there while Claude is in front |
+| Code tab, with the mod and the app | both together: the app takes him over, so you can carry and throw him there too. He is then there while Claude is in front, on Windows also while you still see his place |
 | Chrome | the poses and costumes; playing with him comes later |
 
 ## Costumes
