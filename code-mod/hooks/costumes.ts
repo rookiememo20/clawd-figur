@@ -1,4 +1,4 @@
-import type { CostumeName } from '../types'
+import type { CostumeName, Paint } from '../types'
 import type { Rect } from './scene'
 
 // Costumes: what Clawd wears over the rectangles of the scene. Pictures are
@@ -26,7 +26,7 @@ type Costume = {
 const SKIN = '#d97757'
 const DARK = '#1f1411'
 
-const COSTUMES: Record<Exclude<CostumeName, 'original'>, Costume> = {
+const COSTUMES: Record<Exclude<CostumeName, 'original' | Paint>, Costume> = {
   mathe: {
     title: 'Mathe',
     colors: { K: '#17171c', W: '#ffffff', S: '#8b8f9a', O: '#d97757' },
@@ -370,12 +370,483 @@ const COSTUMES: Record<Exclude<CostumeName, 'original'>, Costume> = {
       ],
     ],
   },
+  boxer: {
+    title: 'Boxer',
+    colors: { S: '#d97757', R: '#e23b3b', D: '#7a1a1f', W: '#ffffff', G: '#d9a520', Y: '#ffd75a', B: '#2f5fd0', K: '#18181b' },
+    eye: 'K',
+    limb: 'S',
+    tips: 'KKKK',
+    coreY: 0,
+    lensY: 4,
+    body: [
+      'DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD',
+      'DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD',
+      'DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD',
+      'DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD',
+      'DRRRWWWWWWWWWWWWWWWWWWWWWWWWRRRD',
+      'DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD',
+      'DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD',
+      'DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD',
+      'DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD',
+      'DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD',
+      'DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD',
+      'DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD',
+      'DRRRSSSSSSSGGGGGGGGGGSSSSSSSRRRD',
+      'DGGGGGGGGGGGYYYRRYYYGGGGGGGGGGGD',
+      'DGGGGGGGGGGGYYYRRYYYGGGGGGGGGGGD',
+      'DGGGGGGGGGGGYYYRRYYYGGGGGGGGGGGD',
+      'DBWWBBBBBBBBBBBBBBBBBBBBBBBBWWBD',
+      'DBWWBBBBBBBBBBBBBBBBBBBBBBBBWWBD',
+      'DBWWBBBBBBBBBBBBBBBBBBBBBBBBWWBD',
+      'DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD',
+    ],
+    lens: [
+      '..',
+    ],
+    leg: [
+      'SSSS',
+      'SSSS',
+      'RRRR',
+      'RWWR',
+      'RRRR',
+      '1111',
+    ],
+    hand: [
+      '.DRRRR..',
+      'DRRRRRWW',
+      'RRRRRRWW',
+      'RRRRRRWW',
+      'RRRRRRWW',
+      'DRRRRRWW',
+      '.DDDDD..',
+      '........',
+    ],
+    core: [
+      [
+        '...Y...',
+        '..YYY..',
+        'YYYYYYY',
+        '.YYYYY.',
+        '.Y...Y.',
+      ],
+      [
+        '...W...',
+        '..WWW..',
+        'WWWWWWW',
+        '.WWWWW.',
+        '.W...W.',
+      ],
+    ],
+  },
+  weihnachten: {
+    title: 'Weihnachtsmann',
+    colors: { R: '#d7263d', D: '#7e1022', W: '#ffffff', C: '#d9dde6', K: '#1a1a1f', P: '#f7a8b0', L: '#2e9e4f', G: '#f2c230' },
+    eye: 'K',
+    limb: 'R',
+    tips: 'KKKK',
+    coreY: 0,
+    lensY: 4,
+    body: [
+      'CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC',
+      'DWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWD',
+      'DWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWD',
+      'DCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD',
+      'DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD',
+      'DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD',
+      'DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD',
+      'DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD',
+      'DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD',
+      'DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD',
+      'DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD',
+      'DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD',
+      'DRRRWWWWWWWWWWWWWWWWWWWWWWWWRRRD',
+      'DRWWWWWWWWWWWWWWWWWWWWWWWWWWWWRD',
+      'DWWWWWWWWWWWDDDDDDDDWWWWWWWWWWWD',
+      'DWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWD',
+      'DCWWWWWWWWWWWWWWWWWWWWWWWWWWWWCD',
+      'DRCWWWWCWWWWWWCWWWWWWCWWWWWWCRRD',
+      'DRRCWWCRRCWWWCRRCWWWCRRCWWWCRRRD',
+      'DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD',
+    ],
+    lens: [
+      '..........',
+      '..........',
+      '..........',
+      '..........',
+      '..........',
+      '..........',
+      '..........',
+      'PP......PP',
+      '.PP....PP.',
+    ],
+    leg: [
+      'RRRR',
+      'RRRR',
+      'WWWW',
+      'KKKK',
+      'KKKK',
+      '1111',
+    ],
+    hand: [
+      '........',
+      '.KKKK...',
+      'KKKKKWWW',
+      'KKKKKWWW',
+      'KKKKKWWW',
+      'KKKKKWWW',
+      '.KKKK...',
+      '........',
+    ],
+    core: [
+      [
+        '.LL...LL.',
+        'LLLL.LLLL',
+        '.LLLRLLL.',
+        '...RGR...',
+      ],
+      [
+        '.LL...LL.',
+        'LLLL.LLLL',
+        '.LLGRRLL.',
+        '...RRG...',
+      ],
+    ],
+  },
+  silvester: {
+    title: 'Silvester',
+    colors: { N: '#161b3d', G: '#f2c230', Y: '#ffe27a', W: '#ffffff', R: '#f2545b', B: '#7aa7f0', L: '#5cc26a', P: '#e07bd8', M: '#2b3366', A: '#b9c0c9' },
+    eye: 'W',
+    limb: 'M',
+    tips: 'GRBL',
+    coreY: 0,
+    lensY: 4,
+    body: [
+      'GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG',
+      'GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG',
+      'GNNRNNNNNNNNNNNNNNNPNNNNNNNNNNNG',
+      'GNNNNNNNNNNNLNNNNNNNNNNNNNNBNNNG',
+      'GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG',
+      'GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG',
+      'GNNNNNNNNNNNNNNNNNNNNNNNNNNNNRNG',
+      'GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG',
+      'GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG',
+      'GNYNNNNNNNNNNNNNNNNNNNNNNNNNNNNG',
+      'GNNNNNNNNNNNNNNNNNNNNNNNNNNNNLNG',
+      'GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG',
+      'GNNNNNNNNNNNNNBNNNNNNNNNNNNNNNNG',
+      'GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG',
+      'GNNNNNNNNGGGNGGGNGGGNGGGNNNNNNNG',
+      'GNNNNLNNNNNGNGNGNNNGNNNGNNNNNNNG',
+      'GNNNNNNNNGGGNGNGNGGGNNGNNNPNNNNG',
+      'GNNNNNNNNGNNNGNGNGNNNNGNNNNNNNNG',
+      'GNNNNNNNNGGGNGGGNGGGNNGNNNNNNNNG',
+      'GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG',
+    ],
+    lens: [
+      '....GG....',
+      '...GYYG...',
+      'GGGY..YGGG',
+      'GY......YG',
+      '.GY....YG.',
+      '..G....G..',
+      '.GY....YG.',
+      'GY.GGGG.YG',
+      'GGG....GGG',
+      '..........',
+    ],
+    leg: [
+      'MMMM',
+      'MMMM',
+      'MMMM',
+      'GGGG',
+      '1111',
+      '1111',
+    ],
+    hand: [
+      'Y.W.Y...',
+      '.YWY....',
+      'WWYWW...',
+      '.YWYA...',
+      'Y.W.AA..',
+      '.....AA.',
+      '......AA',
+      '.......A',
+    ],
+    core: [
+      [
+        '....P....',
+        '.P..P..P.',
+        '..P.Y.P..',
+        '...YYY...',
+        'PPYYWYYPP',
+        '...YYY...',
+        '..P.Y.P..',
+        '.P..P..P.',
+        '....P....',
+      ],
+      [
+        '...Y.Y...',
+        'Y..Y.Y..Y',
+        '..YYPYY..',
+        'YY.PWP.YY',
+        '..YPWPY..',
+        'YY.PWP.YY',
+        '..YYPYY..',
+        'Y..Y.Y..Y',
+        '...Y.Y...',
+      ],
+    ],
+  },
+  pirat: {
+    title: 'Pirat',
+    colors: { S: '#d97757', K: '#15151a', G: '#d8b54a', W: '#ffffff', R: '#c8323c', A: '#c3cad3', T: '#6b3f1f', P: '#c99a5b' },
+    eye: 'K',
+    limb: 'S',
+    tips: 'TTPT',
+    coreY: 0,
+    lensY: 4,
+    body: [
+      'KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK',
+      'KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK',
+      'KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK',
+      'KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK',
+      'KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK',
+      'KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK',
+      'KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK',
+      'KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK',
+      'KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK',
+      'KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK',
+      'KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK',
+      'KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK',
+      'KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK',
+      'KRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRK',
+      'KWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWK',
+      'KRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRK',
+      'KWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWK',
+      'KRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRK',
+      'KWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWK',
+      'KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK',
+    ],
+    lens: [
+      '..',
+    ],
+    leg: [
+      'KKKK',
+      'KKKK',
+      'KKKK',
+      '1111',
+      '1111',
+      '1111',
+    ],
+    hand: [
+      '..AAA...',
+      '.A...A..',
+      '.A......',
+      '.A...TTT',
+      '..AAATTT',
+      '.....TTT',
+      '........',
+      '........',
+    ],
+    core: [
+      [
+        'W.WWW.W',
+        '.WWWWW.',
+        '.W.W.W.',
+        '..WWW..',
+      ],
+      [
+        'W.WWW.W',
+        '.WWWWW.',
+        '.WW.WW.',
+        '..WWW..',
+      ],
+    ],
+  },
+  astronaut: {
+    title: 'Astronaut',
+    colors: { W: '#f4f6fa', A: '#c3cad6', D: '#6f7889', V: '#1b2a55', H: '#4f6fc2', R: '#f2545b', Y: '#ffc83d', L: '#5cc26a', B: '#7aa7f0' },
+    eye: 'W',
+    limb: 'W',
+    tips: 'AAAA',
+    coreY: 0,
+    lensY: 4,
+    body: [
+      'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      'AWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWA',
+      'AWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWA',
+      'AWWWVVVVVVVVVVVVVVVVVVVVVVVVWWWA',
+      'AWVVHHVVVVVVVVVVVVVVVVVVVVVVVVWA',
+      'AVVHHVVVVVVVVVVVVVVVVVVVVVVVVVVA',
+      'AVHHVVVVVVVVVVVVVVVVVVVVVVVVVVVA',
+      'AVHVVVVVVVVVVVVVVVVVVVVVVVVVVVVA',
+      'AVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVA',
+      'AVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVA',
+      'AVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVA',
+      'AWVVVVVVVVVVVVVVVVVVVVVVVVVVVVWA',
+      'AWWWVVVVVVVVVVVVVVVVVVVVVVVVWWWA',
+      'AWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWA',
+      'AWWWWWWWWWDDDDDDDDDDDDWWWWWWWWWA',
+      'AWAAAAAWWWDAAAAAAAAAADWWWWWWWWWA',
+      'AWABBBAWWWDARAAYAALAADWWWWWWWWWA',
+      'AWAAAAAWWWDAAAAAAAAAADWWWWWWWWWA',
+      'AWWWWWWWWWDDDDDDDDDDDDWWWWWWWWWA',
+      'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+    ],
+    lens: [
+      '..',
+    ],
+    leg: [
+      'WWWW',
+      'WWWW',
+      'AAAA',
+      'DDDD',
+      '1111',
+      '1111',
+    ],
+    hand: [
+      '........',
+      '.WWWW...',
+      'WWWWWAAA',
+      'WWWWWAAA',
+      'WWWWWAAA',
+      'WWWWWAAA',
+      '.WWWW...',
+      '........',
+    ],
+    core: [
+      [
+        '..R..',
+        '.RRR.',
+        '..D..',
+        '..D..',
+      ],
+      [
+        '..D..',
+        '.DDD.',
+        '..D..',
+        '..D..',
+      ],
+    ],
+  },
+  detektiv: {
+    title: 'Detektiv',
+    colors: { C: '#c9a46a', T: '#9c7a45', B: '#8a6238', D: '#3d2a18', K: '#15151a', G: '#e0be52', L: '#bfe3f5', S: '#d97757', W: '#ffffff', Y: '#fff2b0' },
+    eye: 'K',
+    limb: 'C',
+    tips: 'DDDD',
+    coreY: 0,
+    lensY: 4,
+    body: [
+      'DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD',
+      'DDBBDDBBDDBBDDBBDDBBDDBBDDBBDDBD',
+      'DBDDBBDDBBDDBBDDBBDDBBDDBBDDBBDD',
+      'DBDDBBDDBBDDBBDDBBDDBBDDBBDDBBDD',
+      'DDBBDDBBDDBBDDBBDDBBDDBBDDBBDDBD',
+      'DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD',
+      'DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD',
+      'DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD',
+      'DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD',
+      'DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD',
+      'DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD',
+      'DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD',
+      'DCCCCCCCCCCCCTTTTTTCCCCCCCCCCCCD',
+      'DTCCCCCCCCCCCCTTTTCCCCCCCCCCCCTD',
+      'DCTCCCCCCKCCCCCTTCCCCCKCCCCCCTCD',
+      'DCCTCCCCCCCCCCCTTCCCCCCCCCCCTCCD',
+      'DCCCTCCCCKCCCCCTTCCCCCKCCCCTCCCD',
+      'DCCCCTCCCCCCCCCTTCCCCCCCCCTCCCCD',
+      'DCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD',
+      'DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD',
+    ],
+    lens: [
+      '..',
+    ],
+    leg: [
+      'KKKK',
+      'KKKK',
+      'KKKK',
+      'KKKK',
+      '1111',
+      '1111',
+    ],
+    hand: [
+      '.GGGG...',
+      'GLLLLG..',
+      'GLWLLG..',
+      'GLLLLG..',
+      '.GGGGD..',
+      '.....DD.',
+      '......DD',
+      '.......D',
+    ],
+    core: [
+      [
+        '.GGG.',
+        'G...G',
+        '...G.',
+        '..G..',
+        '.....',
+        '..G..',
+      ],
+      [
+        '.YYY.',
+        'Y...Y',
+        '...Y.',
+        '..Y..',
+        '.....',
+        '..Y..',
+      ],
+    ],
+  },
 }
 
 const mirror = (rows: Rows): Rows =>
   rows.map(row => [...row].reverse().join(''))
 const raised = (rows: Rows): Rows =>
   rows.map((_, y) => rows.map((_, x) => rows[rows.length - 1 - x]?.[y] ?? '.').join(''))
+
+type Shades = {
+  base: Rect['color']
+  light: Rect['color']
+  dark: Rect['color']
+  // Runs over him now and then, on the two he earns.
+  glint?: Rect['color']
+}
+const PAINTS: Record<Paint, Shades> = {
+  blue: { base: '#5b9df0', light: '#8fc0ff', dark: '#3f7bc9' },
+  green: { base: '#5fbf6b', light: '#93e09c', dark: '#43994f' },
+  pink: { base: '#f28ab8', light: '#ffb8d6', dark: '#d16696' },
+  purple: { base: '#a67df0', light: '#c9adff', dark: '#8058c9' },
+  teal: { base: '#3fc1b5', light: '#7fe3da', dark: '#2a968c' },
+  gold: { base: '#f7c531', light: '#ffe89a', dark: '#d1951a', glint: '#fff3c4' },
+  diamond: { base: '#b9ecff', light: '#ffffff', dark: '#7cc6ea', glint: '#ffffff' },
+}
+const isPaint = (name: CostumeName): name is Paint => name in PAINTS
+
+const paint = (
+  name: Paint,
+  all: readonly Rect[],
+  body: Rect | undefined,
+  tick: number,
+): Rect[] => {
+  const { base, light, dark, glint } = PAINTS[name]
+
+  return all.flatMap(one => {
+    if (one.color !== SKIN) return [one]
+    if (one !== body) return [{ ...one, color: glint === undefined ? base : dark }]
+    const at = one.x + ((tick * 3) % 90)
+
+    return [
+      { ...one, color: base },
+      { ...one, h: 2, color: light },
+      { ...one, y: one.y + one.h - 3, h: 3, color: dark },
+      ...(glint !== undefined && at + 3 <= one.x + one.w
+        ? [{ ...one, x: at, w: 3, color: glint }]
+        : []),
+    ]
+  })
+}
 
 /** The scene's rectangles dressed, on a grid twice as fine. */
 export const dress = (
@@ -391,6 +862,7 @@ export const dress = (
     color: one.color,
   }))
   const body = all.find(one => one.color === SKIN && one.w >= 30)
+  if (isPaint(name)) return paint(name, all, body, tick)
   if (name === 'original' || body === undefined) return all
 
   const wear: Costume = COSTUMES[name]
@@ -446,7 +918,13 @@ export const dress = (
       // However much of him shows, his outline stays closed.
       put(
         Array.from({ length: one.h }, (_, y) => {
-          const row = wear.body[y === one.h - 1 ? 19 : Math.min(y, 18)] ?? ''
+          const at = one.h > 20 ? Math.floor((y * 20) / one.h) : Math.min(y, 18)
+          const line = wear.body[y === one.h - 1 ? 19 : at] ?? ''
+          // Wider than his clothes, he stretches them.
+          const row =
+            one.w <= line.length
+              ? line
+              : Array.from({ length: one.w }, (_, x) => line[Math.floor((x * line.length) / one.w)]).join('')
           return row.slice(0, one.w - 1) + row.slice(-1)
         }),
         one.x,
