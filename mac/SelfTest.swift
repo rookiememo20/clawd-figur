@@ -1,6 +1,8 @@
 import AppKit
 
 func selfTest() {
+  // After everything has come, unless a test is about the days before.
+  Feature.clock = { Date(timeIntervalSince1970: 1_801_500_000) }
   var brain = Brain(now: 0)
   var failed = 0
   func check(_ what: String, _ got: Mood, _ want: Mood) {
@@ -89,7 +91,14 @@ func selfTest() {
   }
   check("neuere Version", Update.isNewer("0.10.0", than: "0.9.1"), true)
   check("gleiche Version", Update.isNewer("0.5.0", than: "0.5.0"), false)
-  check("Versionsliste", Update.parse(Data(#"{"mac":{"version":"0.6.0"}}"#.utf8)) == "0.6.0", true)
+  check("Versionsliste", Update.parse(Data(#"{"mac":{"version":"0.6.0"}}"#.utf8)) == Update.Found(version: "0.6.0", hash: nil), true)
+  let hash = String(repeating: "a1", count: 32)
+  check("Versionsliste mit Prüfsumme", Update.parse(Data("{\"mac\":{\"version\":\"0.16.0\",\"sha256\":\"\(hash)\"}}".utf8)) == Update.Found(version: "0.16.0", hash: hash), true)
+  check("keine Version ist keine", Update.parse(Data(#"{"mac":{"version":"../x"}}"#.utf8)) == nil, true)
+  let speaker = "   pid 443(coreaudiod): [0x1] 00:01:57 PreventUserIdleSystemSleep named: \"com.apple.audio.BuiltInSpeakerDevice.context\"\n\tCreated for PID: 963. \n\tResources: x\n   pid 9(runningboardd): [0x2] named: \"y\"\n\tCreated for PID: 77. \n"
+  check("älterer Mac: wer Ton macht", Music.playing(speaker) == [963], true)
+  check("älterer Mac: im Gespräch keiner", Music.playing(speaker + "pid 5(x): named: \"WebRTC has active PeerConnections\"").isEmpty, true)
+  check("älterer Mac: Spotify ist Musik, Zoom nicht", Music.isPlayer("/Applications/Spotify.app/Contents/MacOS/Spotify") && !Music.isPlayer("/Applications/zoom.us.app/Contents/MacOS/zoom.us"), true)
   check("kaputte Versionsliste", Update.parse(Data("404".utf8)) == nil, true)
   check("ohne Freigabe nirgends", place.isChat(at: 1), false)
   place.see("/chat/a", at: 10)
@@ -107,20 +116,22 @@ func selfTest() {
     failed += 1
     print("FAIL Seite:", page)
   }
-  print(failed == 0 ? "ALLES OK" : "\(failed) FEHLER")
-}
-
-func snapshot(to path: String) {
-  let sheet = NSView(frame: NSRect(x: 0, y: 0, width: Mood.allCases.count * 130, height: 110 * Costume.all.count))
-  for (row, costume) in Costume.all.reversed().enumerated() {
-    for (i, mood) in Mood.allCases.enumerated() {
-      let one = FigureView(frame: NSRect(x: 9 + i * 130, y: 11 + row * 110, width: 112, height: 88))
-      one.mood = mood
-      one.costume = costume
-      sheet.addSubview(one)
+  for zone in ["Europe/Berlin", "Pacific/Auckland", "America/Los_Angeles"].map({ TimeZone(identifier: $0)! }) {
+    let there = ISO8601DateFormatter()
+    there.timeZone = zone
+    there.formatOptions = [.withFullDate, .withTime, .withColonSeparatorInTime]
+    for (id, day) in [
+      ("boxer", "2026-12-22T17:00:00"), ("weihnachten", "2026-12-24T09:00:00"), ("pirat", "2026-12-30T17:00:00"),
+      ("silvester", "2027-01-01T00:00:00"), ("astronaut", "2027-01-05T17:00:00"), ("detektiv", "2027-01-09T17:00:00"),
+    ] {
+      let one = Costume.named(id), at = there.date(from: day)!
+      check("\(id) erst ab seinem Tag, \(zone.identifier)", one.id == id && !one.isOpen(at: at - 1, zone) && one.isOpen(at: at, zone), true)
     }
   }
-  let image = sheet.bitmapImageRepForCachingDisplay(in: sheet.bounds)!
-  sheet.cacheDisplay(in: sheet.bounds, to: image)
-  try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+  let early = Date(timeIntervalSince1970: 0)
+  check("die anderen sind immer da", Costume.all.filter { $0.isOpen(at: early) }.count == 5, true)
+  check("alle in der Reihe", Costume.inTurn.map(\.id).suffix(6).joined(separator: " ") == "boxer weihnachten pirat silvester astronaut detektiv" && Costume.inTurn.count == 11, true)
+  check("kein Name vor dem Tag", Costume.dressed.filter { $0.opening() != nil }.allSatisfy { $0.riddle.hasPrefix("???") }, true)
+  failed += toyTest()
+  print(failed == 0 ? "ALLES OK" : "\(failed) FEHLER")
 }

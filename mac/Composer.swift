@@ -19,6 +19,14 @@ struct Composer {
   /// In the chat's own column, not in a sidebar or a panel beside it.
   func isInColumn(_ one: CGRect) -> Bool { one.maxX > field.minX - 70 && one.minX < right + 70 }
 
+  /// What stands at the bottom of the window to the left and right of the message box.
+  static func low(_ all: [CGRect], on ground: CGFloat, beside box: Composer) -> [CGRect] {
+    all.filter {
+      $0.maxY > ground - 60 && $0.maxY <= ground + 2 && $0.height < 80 && $0.width > 20
+        && ($0.maxX < box.field.minX - 20 || $0.minX > box.right + 60)
+    }
+  }
+
   private init(around field: CGRect, _ all: [Button]) {
     self.field = field
     right = field.maxX

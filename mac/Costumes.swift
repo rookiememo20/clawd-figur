@@ -14,7 +14,50 @@ struct Costume {
   var core: [[String]] = []
 
   static let original = Costume(id: "original", title: "Original")
-  static let all = [original, mathe, mechanik, gogh, code]
+  static let dressed = [original, mathe, mechanik, gogh, code, boxer, weihnachten, silvester, pirat, astronaut, detektiv]
+  static let all = dressed + paints
+
+  /// Only his own colour changes. A glint runs over the two he earns.
+  struct Shades { let base: Int, light: Int, dark: Int, glint: Int? }
+  var shades: Shades?
+  /// The level from which he may keep it.
+  var needs = 0
+
+  /// Costumes that come one after another: year, month, day and hour, each by
+  /// the person's own clock. Nothing has to be loaded for them.
+  private static let opens: [String: (year: Int, month: Int, day: Int, hour: Int)] = [
+    "boxer": (2026, 12, 22, 17), "weihnachten": (2026, 12, 24, 9), "pirat": (2026, 12, 30, 17),
+    "silvester": (2027, 1, 1, 0), "astronaut": (2027, 1, 5, 17), "detektiv": (2027, 1, 9, 17),
+  ]
+  func opening(_ zone: TimeZone = .current) -> Date? {
+    guard let at = Costume.opens[id] else { return shades == nil ? nil : Feature.play.opening(zone) }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone
+    return calendar.date(from: DateComponents(year: at.year, month: at.month, day: at.day, hour: at.hour))
+  }
+  func isOpen(at now: Date = Feature.clock(), _ zone: TimeZone = .current) -> Bool { opening(zone).map { now >= $0 } ?? true }
+  /// Its name stays a surprise until then.
+  var riddle: String {
+    guard let at = Costume.opens[id] else { return title }
+    return local("??? (from \(at.month == 12 ? "Dec" : "Jan") \(at.day))", "??? (ab \(at.day).\(at.month).)")
+  }
+  /// In the order they come.
+  static var inTurn: [Costume] {
+    dressed.filter { $0.opening() == nil } + dressed.filter { $0.opening() != nil }.sorted { $0.opening()! < $1.opening()! }
+  }
+
+  private static func paint(_ id: String, _ title: String, _ base: Int, _ light: Int, _ dark: Int, _ glint: Int? = nil, needs: Int = 0) -> Costume {
+    Costume(id: id, title: title, shades: Shades(base: base, light: light, dark: dark, glint: glint), needs: needs)
+  }
+  static let paints = [
+    paint("blue", "Blau", 0x5b9df0, 0x8fc0ff, 0x3f7bc9),
+    paint("green", "Grün", 0x5fbf6b, 0x93e09c, 0x43994f),
+    paint("pink", "Rosa", 0xf28ab8, 0xffb8d6, 0xd16696),
+    paint("purple", "Lila", 0xa67df0, 0xc9adff, 0x8058c9),
+    paint("teal", "Türkis", 0x3fc1b5, 0x7fe3da, 0x2a968c),
+    paint("gold", "Gold", 0xf7c531, 0xffe89a, 0xd1951a, 0xfff3c4, needs: 5),
+    paint("diamond", "Diamant", 0xb9ecff, 0xffffff, 0x7cc6ea, 0xffffff, needs: 10),
+  ]
 
   static let mathe = Costume(
     id: "mathe", title: "Mathe",
@@ -353,6 +396,429 @@ struct Costume {
       ],
     ])
 
+  static let boxer = Costume(
+    id: "boxer", title: "Boxer",
+    colors: [
+      "S": 0xd97757, "R": 0xe23b3b, "D": 0x7a1a1f, "W": 0xffffff, "G": 0xd9a520, "Y": 0xffd75a, "B": 0x2f5fd0, "K": 0x18181b,
+    ],
+    eye: "K", limb: "S",
+    tips: "KKKK", coreY: 0, lensY: 4,
+    body: [
+      "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+      "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+      "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+      "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+      "DRRRWWWWWWWWWWWWWWWWWWWWWWWWRRRD",
+      "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+      "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+      "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+      "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+      "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+      "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+      "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+      "DRRRSSSSSSSGGGGGGGGGGSSSSSSSRRRD",
+      "DGGGGGGGGGGGYYYRRYYYGGGGGGGGGGGD",
+      "DGGGGGGGGGGGYYYRRYYYGGGGGGGGGGGD",
+      "DGGGGGGGGGGGYYYRRYYYGGGGGGGGGGGD",
+      "DBWWBBBBBBBBBBBBBBBBBBBBBBBBWWBD",
+      "DBWWBBBBBBBBBBBBBBBBBBBBBBBBWWBD",
+      "DBWWBBBBBBBBBBBBBBBBBBBBBBBBWWBD",
+      "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    ],
+    lens: [
+      "..",
+    ],
+    leg: [
+      "SSSS",
+      "SSSS",
+      "RRRR",
+      "RWWR",
+      "RRRR",
+      "1111",
+    ],
+    hand: [
+      ".DRRRR..",
+      "DRRRRRWW",
+      "RRRRRRWW",
+      "RRRRRRWW",
+      "RRRRRRWW",
+      "DRRRRRWW",
+      ".DDDDD..",
+      "........",
+    ],
+    core: [
+      [
+        "...Y...",
+        "..YYY..",
+        "YYYYYYY",
+        ".YYYYY.",
+        ".Y...Y.",
+      ],
+      [
+        "...W...",
+        "..WWW..",
+        "WWWWWWW",
+        ".WWWWW.",
+        ".W...W.",
+      ],
+    ])
+
+  static let weihnachten = Costume(
+    id: "weihnachten", title: "Weihnachtsmann",
+    colors: [
+      "R": 0xd7263d, "D": 0x7e1022, "W": 0xffffff, "C": 0xd9dde6, "K": 0x1a1a1f, "P": 0xf7a8b0, "L": 0x2e9e4f, "G": 0xf2c230,
+    ],
+    eye: "K", limb: "R",
+    tips: "KKKK", coreY: 0, lensY: 4,
+    body: [
+      "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "DWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWD",
+      "DWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWD",
+      "DCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD",
+      "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+      "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+      "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+      "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+      "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+      "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+      "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+      "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+      "DRRRWWWWWWWWWWWWWWWWWWWWWWWWRRRD",
+      "DRWWWWWWWWWWWWWWWWWWWWWWWWWWWWRD",
+      "DWWWWWWWWWWWDDDDDDDDWWWWWWWWWWWD",
+      "DWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWD",
+      "DCWWWWWWWWWWWWWWWWWWWWWWWWWWWWCD",
+      "DRCWWWWCWWWWWWCWWWWWWCWWWWWWCRRD",
+      "DRRCWWCRRCWWWCRRCWWWCRRCWWWCRRRD",
+      "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    ],
+    lens: [
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "PP......PP",
+      ".PP....PP.",
+    ],
+    leg: [
+      "RRRR",
+      "RRRR",
+      "WWWW",
+      "KKKK",
+      "KKKK",
+      "1111",
+    ],
+    hand: [
+      "........",
+      ".KKKK...",
+      "KKKKKWWW",
+      "KKKKKWWW",
+      "KKKKKWWW",
+      "KKKKKWWW",
+      ".KKKK...",
+      "........",
+    ],
+    core: [
+      [
+        ".LL...LL.",
+        "LLLL.LLLL",
+        ".LLLRLLL.",
+        "...RGR...",
+      ],
+      [
+        ".LL...LL.",
+        "LLLL.LLLL",
+        ".LLGRRLL.",
+        "...RRG...",
+      ],
+    ])
+
+  static let silvester = Costume(
+    id: "silvester", title: "Silvester",
+    colors: [
+      "N": 0x161b3d, "G": 0xf2c230, "Y": 0xffe27a, "W": 0xffffff, "R": 0xf2545b, "B": 0x7aa7f0, "L": 0x5cc26a, "P": 0xe07bd8, "M": 0x2b3366, "A": 0xb9c0c9,
+    ],
+    eye: "W", limb: "M",
+    tips: "GRBL", coreY: 0, lensY: 4,
+    body: [
+      "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+      "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+      "GNNRNNNNNNNNNNNNNNNPNNNNNNNNNNNG",
+      "GNNNNNNNNNNNLNNNNNNNNNNNNNNBNNNG",
+      "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+      "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+      "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNRNG",
+      "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+      "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+      "GNYNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+      "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNLNG",
+      "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+      "GNNNNNNNNNNNNNBNNNNNNNNNNNNNNNNG",
+      "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+      "GNNNNNNNNGGGNGGGNGGGNGGGNNNNNNNG",
+      "GNNNNLNNNNNGNGNGNNNGNNNGNNNNNNNG",
+      "GNNNNNNNNGGGNGNGNGGGNNGNNNPNNNNG",
+      "GNNNNNNNNGNNNGNGNGNNNNGNNNNNNNNG",
+      "GNNNNNNNNGGGNGGGNGGGNNGNNNNNNNNG",
+      "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    ],
+    lens: [
+      "....GG....",
+      "...GYYG...",
+      "GGGY..YGGG",
+      "GY......YG",
+      ".GY....YG.",
+      "..G....G..",
+      ".GY....YG.",
+      "GY.GGGG.YG",
+      "GGG....GGG",
+      "..........",
+    ],
+    leg: [
+      "MMMM",
+      "MMMM",
+      "MMMM",
+      "GGGG",
+      "1111",
+      "1111",
+    ],
+    hand: [
+      "Y.W.Y...",
+      ".YWY....",
+      "WWYWW...",
+      ".YWYA...",
+      "Y.W.AA..",
+      ".....AA.",
+      "......AA",
+      ".......A",
+    ],
+    core: [
+      [
+        "....P....",
+        ".P..P..P.",
+        "..P.Y.P..",
+        "...YYY...",
+        "PPYYWYYPP",
+        "...YYY...",
+        "..P.Y.P..",
+        ".P..P..P.",
+        "....P....",
+      ],
+      [
+        "...Y.Y...",
+        "Y..Y.Y..Y",
+        "..YYPYY..",
+        "YY.PWP.YY",
+        "..YPWPY..",
+        "YY.PWP.YY",
+        "..YYPYY..",
+        "Y..Y.Y..Y",
+        "...Y.Y...",
+      ],
+    ])
+
+  static let pirat = Costume(
+    id: "pirat", title: "Pirat",
+    colors: [
+      "S": 0xd97757, "K": 0x15151a, "G": 0xd8b54a, "W": 0xffffff, "R": 0xc8323c, "A": 0xc3cad3, "T": 0x6b3f1f, "P": 0xc99a5b,
+    ],
+    eye: "K", limb: "S",
+    tips: "TTPT", coreY: 0, lensY: 4,
+    body: [
+      "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+      "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+      "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+      "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+      "KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK",
+      "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+      "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+      "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+      "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+      "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+      "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+      "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+      "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+      "KRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRK",
+      "KWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWK",
+      "KRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRK",
+      "KWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWK",
+      "KRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRK",
+      "KWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWK",
+      "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    ],
+    lens: [
+      "..",
+    ],
+    leg: [
+      "KKKK",
+      "KKKK",
+      "KKKK",
+      "1111",
+      "1111",
+      "1111",
+    ],
+    hand: [
+      "..AAA...",
+      ".A...A..",
+      ".A......",
+      ".A...TTT",
+      "..AAATTT",
+      ".....TTT",
+      "........",
+      "........",
+    ],
+    core: [
+      [
+        "W.WWW.W",
+        ".WWWWW.",
+        ".W.W.W.",
+        "..WWW..",
+      ],
+      [
+        "W.WWW.W",
+        ".WWWWW.",
+        ".WW.WW.",
+        "..WWW..",
+      ],
+    ])
+
+  static let astronaut = Costume(
+    id: "astronaut", title: "Astronaut",
+    colors: [
+      "W": 0xf4f6fa, "A": 0xc3cad6, "D": 0x6f7889, "V": 0x1b2a55, "H": 0x4f6fc2, "R": 0xf2545b, "Y": 0xffc83d, "L": 0x5cc26a, "B": 0x7aa7f0,
+    ],
+    eye: "W", limb: "W",
+    tips: "AAAA", coreY: 0, lensY: 4,
+    body: [
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "AWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWA",
+      "AWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWA",
+      "AWWWVVVVVVVVVVVVVVVVVVVVVVVVWWWA",
+      "AWVVHHVVVVVVVVVVVVVVVVVVVVVVVVWA",
+      "AVVHHVVVVVVVVVVVVVVVVVVVVVVVVVVA",
+      "AVHHVVVVVVVVVVVVVVVVVVVVVVVVVVVA",
+      "AVHVVVVVVVVVVVVVVVVVVVVVVVVVVVVA",
+      "AVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVA",
+      "AVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVA",
+      "AVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVA",
+      "AWVVVVVVVVVVVVVVVVVVVVVVVVVVVVWA",
+      "AWWWVVVVVVVVVVVVVVVVVVVVVVVVWWWA",
+      "AWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWA",
+      "AWWWWWWWWWDDDDDDDDDDDDWWWWWWWWWA",
+      "AWAAAAAWWWDAAAAAAAAAADWWWWWWWWWA",
+      "AWABBBAWWWDARAAYAALAADWWWWWWWWWA",
+      "AWAAAAAWWWDAAAAAAAAAADWWWWWWWWWA",
+      "AWWWWWWWWWDDDDDDDDDDDDWWWWWWWWWA",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    ],
+    lens: [
+      "..",
+    ],
+    leg: [
+      "WWWW",
+      "WWWW",
+      "AAAA",
+      "DDDD",
+      "1111",
+      "1111",
+    ],
+    hand: [
+      "........",
+      ".WWWW...",
+      "WWWWWAAA",
+      "WWWWWAAA",
+      "WWWWWAAA",
+      "WWWWWAAA",
+      ".WWWW...",
+      "........",
+    ],
+    core: [
+      [
+        "..R..",
+        ".RRR.",
+        "..D..",
+        "..D..",
+      ],
+      [
+        "..D..",
+        ".DDD.",
+        "..D..",
+        "..D..",
+      ],
+    ])
+
+  static let detektiv = Costume(
+    id: "detektiv", title: "Detektiv",
+    colors: [
+      "C": 0xc9a46a, "T": 0x9c7a45, "B": 0x8a6238, "D": 0x3d2a18, "K": 0x15151a, "G": 0xe0be52, "L": 0xbfe3f5, "S": 0xd97757, "W": 0xffffff, "Y": 0xfff2b0,
+    ],
+    eye: "K", limb: "C",
+    tips: "DDDD", coreY: 0, lensY: 4,
+    body: [
+      "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+      "DDBBDDBBDDBBDDBBDDBBDDBBDDBBDDBD",
+      "DBDDBBDDBBDDBBDDBBDDBBDDBBDDBBDD",
+      "DBDDBBDDBBDDBBDDBBDDBBDDBBDDBBDD",
+      "DDBBDDBBDDBBDDBBDDBBDDBBDDBBDDBD",
+      "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+      "DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD",
+      "DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD",
+      "DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD",
+      "DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD",
+      "DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD",
+      "DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD",
+      "DCCCCCCCCCCCCTTTTTTCCCCCCCCCCCCD",
+      "DTCCCCCCCCCCCCTTTTCCCCCCCCCCCCTD",
+      "DCTCCCCCCKCCCCCTTCCCCCKCCCCCCTCD",
+      "DCCTCCCCCCCCCCCTTCCCCCCCCCCCTCCD",
+      "DCCCTCCCCKCCCCCTTCCCCCKCCCCTCCCD",
+      "DCCCCTCCCCCCCCCTTCCCCCCCCCTCCCCD",
+      "DCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD",
+      "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    ],
+    lens: [
+      "..",
+    ],
+    leg: [
+      "KKKK",
+      "KKKK",
+      "KKKK",
+      "KKKK",
+      "1111",
+      "1111",
+    ],
+    hand: [
+      ".GGGG...",
+      "GLLLLG..",
+      "GLWLLG..",
+      "GLLLLG..",
+      ".GGGGD..",
+      ".....DD.",
+      "......DD",
+      ".......D",
+    ],
+    core: [
+      [
+        ".GGG.",
+        "G...G",
+        "...G.",
+        "..G..",
+        ".....",
+        "..G..",
+      ],
+      [
+        ".YYY.",
+        "Y...Y",
+        "...Y.",
+        "..Y..",
+        ".....",
+        "..Y..",
+      ],
+    ])
+
   static func named(_ id: String?) -> Costume { all.first { $0.id == id } ?? original }
 
   private static func mirror(_ rows: [String]) -> [String] { rows.map { String($0.reversed()) } }
@@ -361,11 +827,28 @@ struct Costume {
     return cells.indices.map { y in String(cells.indices.map { cells[cells.count - 1 - $0][y] }) }
   }
 
+  private static func paint(_ all: [Block], _ main: Int?, _ one: Shades, _ tick: Int) -> [Block] {
+    all.enumerated().flatMap { n, at -> [Block] in
+      guard at.color == Scene.skin else { return [at] }
+      var plain = at
+      plain.color = one.base
+      guard n == main else {
+        if one.glint != nil { plain.color = one.dark }
+        return [plain]
+      }
+      let x = at.x + tick * 3 % 90
+      return [
+        plain, rect(at.x, at.y, at.w, 2, one.light), rect(at.x, at.y + at.h - 3, at.w, 3, one.dark),
+      ] + (one.glint != nil && x + 3 <= at.x + at.w ? [rect(x, at.y, 3, at.h, one.glint!)] : [])
+    }
+  }
+
   /// The scene's rectangles dressed, on a grid twice as fine.
   func dress(_ scene: [Block], _ tick: Int) -> [Block] {
     let all = scene.map { Block(x: $0.x * 2, y: $0.y * 2, w: $0.w * 2, h: $0.h * 2, color: $0.color) }
-    guard !self.body.isEmpty, let main = all.firstIndex(where: { $0.color == Scene.skin && $0.w >= 30 })
-    else { return all }
+    let him = all.firstIndex { $0.color == Scene.skin && $0.w >= 30 }
+    if let shades { return Costume.paint(all, him, shades, tick) }
+    guard !self.body.isEmpty, let main = him else { return all }
 
     let body = all[main]
     var to: [Block] = []
@@ -418,7 +901,9 @@ struct Costume {
         // However much of him shows, his outline stays closed.
         put(
           (0..<one.h).map { y in
-            let row = self.body[y == one.h - 1 ? 19 : min(y, 18)]
+            let line = Array(self.body[y == one.h - 1 ? 19 : one.h > 20 ? y * 20 / one.h : min(y, 18)])
+            // Wider than his clothes, he stretches them.
+            let row = one.w <= line.count ? line : (0..<one.w).map { line[$0 * line.count / one.w] }
             return String(row.prefix(one.w - 1) + row.suffix(1))
           }, one.x, one.y)
         let middle = one.x + one.w / 2

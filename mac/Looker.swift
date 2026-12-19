@@ -9,7 +9,7 @@ final class Looker {
   private var pid: pid_t = 0
   private var looks = 0
   private var noticesFor: String?
-  private var notices = (isSpent: false, isCompacting: false)
+  private var notices = (isSpent: false, isCompacting: false, used: Int?.none)
 
   static var isTrusted: Bool { AXIsProcessTrusted() }
 
@@ -18,7 +18,8 @@ final class Looker {
     _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
   }
 
-  func look(pid: pid_t, isOwn: Bool = false) -> Sight? {
+  /// Behind another window the page last in front counts, whatever the app says of its windows.
+  func look(pid: pid_t, isOwn: Bool = false, isBehind: Bool = false) -> Sight? {
     guard isOwn || Looker.isTrusted else { return nil }
     if pid != self.pid {
       self.pid = pid
@@ -31,7 +32,7 @@ final class Looker {
 
     // Chat and Code can be pages of their own, so look again now and then.
     looks += 1
-    if area == nil || looks % 4 == 0 || frame(area!) == nil { area = findArea(app) }
+    if area == nil || (looks % 4 == 0 && !isBehind) || frame(area!) == nil { area = findArea(app) }
     guard let area else { return Sight() }
 
     var sight = Sight()
@@ -50,6 +51,7 @@ final class Looker {
       guard let box = frame(one), box.width > 0, box.height > 0 else { return nil }
       return (name(one), box)
     }
+    sight.used = seen.lazy.compactMap { Words.used($0.name) }.first
     let composer = Composer.find(texts.compactMap(frame), seen)
     // Chats in the sidebar can be named like these buttons.
     let near = seen.filter { composer?.isInColumn($0.frame) ?? true }
@@ -60,6 +62,8 @@ final class Looker {
       sight.nearby = composer.buttons.map(\.name).filter { !$0.isEmpty }
       if sight.nearby.contains(where: Words.isStopNearby) { sight.isWorking = true }
       sight.corner = CGPoint(x: composer.right + 10, y: composer.field.minY - 10)
+      sight.boxLeft = composer.field.minX - 10
+      if let page = frame(area) { sight.low = Composer.low(seen.map(\.frame), on: page.maxY, beside: composer) }
     }
 
     sight.hasError = search(area, "AXLiveRegionSearchKey", 20).contains {
@@ -70,12 +74,14 @@ final class Looker {
     noticesFor = sight.page
     sight.isSpent = notices.isSpent
     sight.isCompacting = notices.isCompacting
+    sight.used = sight.used ?? notices.used
 
     return sight
   }
 
   /// Limit notices count only at the message box: in a message they are talk.
-  private func readNotices(_ area: AXUIElement, _ field: CGRect?) -> (Bool, Bool) {
+  private func readNotices(_ area: AXUIElement, _ field: CGRect?) -> (Bool, Bool, Int?) {
+    var used: Int?
     func has(_ words: [String], _ test: (String, CGRect) -> Bool) -> Bool {
       words.contains { word in
         search(area, "AXStaticTextSearchKey", 60, word).contains { one in
@@ -86,12 +92,24 @@ final class Looker {
       }
     }
     let isSpent = has(["limit", "usage", "kontingent", "nutzung", "free", "kostenlos"]) { said, box in
-      Words.isLimit(said)
-        && (field.map {
-          box.maxX > $0.minX && box.minX < $0.maxX && box.midY > $0.minY - 170 && box.midY < $0.maxY + 80
-        } ?? false)
+      guard let field, box.maxX > field.minX, box.minX < field.maxX, box.midY > field.minY - 170,
+        box.midY < field.maxY + 80
+      else { return false }
+      used = used ?? Words.usedNotice(said)
+      return Words.isLimit(said)
     }
-    return (isSpent, has(["compacting", "komprimier"]) { said, _ in Words.isCompacting(said) })
+    return (isSpent, has(["compacting", "komprimier"]) { said, _ in Words.isCompacting(said) }, used)
+  }
+
+  /// Where the things on the desktop lie, not what they are.
+  static func desktop() -> [CGRect] {
+    guard isTrusted, let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first else { return [] }
+    let app = AXUIElementCreateApplication(finder.processIdentifier), eyes = Looker()
+    AXUIElementSetMessagingTimeout(app, 1)
+    let sheets = eyes.children(app).filter { eyes.value($0, kAXRoleAttribute) == "AXScrollArea" }
+    return sheets.flatMap(eyes.children).flatMap { one in
+      eyes.value(one, kAXRoleAttribute) == "AXGroup" ? eyes.children(one) : [one]
+    }.prefix(300).compactMap(eyes.frame).filter { $0.width > 0 && $0.width < 300 && $0.height < 300 }
   }
 
   private func value<T>(_ element: AXUIElement, _ name: String) -> T? {

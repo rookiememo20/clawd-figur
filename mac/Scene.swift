@@ -1,6 +1,21 @@
 import AppKit
 
-enum Mood: String, CaseIterable { case idle, asleep, work, cheer, shock, wave, spent, vacuum }
+enum Mood: String, CaseIterable {
+  case idle, asleep, work, cheer, shock, wave, spent, vacuum, yoyo, fish, dance, study, levelup
+  // Under the pointer.
+  case petted, angry, held, dizzy, walk, eat, round, kick
+  // On his way home through the air, and on a window.
+  case glide, perch
+  // At the edge of the screen, as it is done, as it failed, and worn out.
+  case peek, startle, pant
+  // With Claude's tools, in the Code tab.
+  case search, surf, build, wreck, lab, glow, puff
+
+  /// What the show in the menu goes through.
+  static let show: [Mood] = [
+    .idle, .asleep, .work, .cheer, .shock, .wave, .spent, .vacuum, .yoyo, .fish, .dance, .study,
+  ]
+}
 
 /// One flat rectangle, in pixels of a 28 x 22 canvas, y down.
 struct Block {
@@ -78,7 +93,8 @@ enum Scene {
   static let lines = [(0, 0, blue), (7, 0, yellow), (0, 5, green), (4, 3, red)]
 
   /// Back to front. Tick 0 is also the still picture under reduced motion.
-  static func blocks(_ mood: Mood, _ tick: Int) -> [Block] {
+  /// `beat` counts from the first bite; `isLeft` has him walk to the left.
+  static func blocks(_ mood: Mood, _ tick: Int, beat: Int = 0, isLeft: Bool = false) -> [Block] {
     switch mood {
     case .idle:
       let face = tick % 30 == 29 ? eyes(14, 3, 1) : eyes(12, 2, 3)
@@ -110,6 +126,17 @@ enum Scene {
         tick / 2 % 2 == 0
         ? Block(x: 21, y: 7, w: 3, h: 6) : Block(x: 21, y: 11, w: 5, h: 2)
       return legs + [body, Block(x: 4, y: 13, w: 3, h: 3), arm] + eyes(12, 2, 3)
+    case .peek:
+      // He waves with the arm that is on the screen, and blinks now and then.
+      let arm = tick / 2 % 2 == 0 ? Block(x: 4, y: 7, w: 3, h: 6) : Block(x: 2, y: 11, w: 5, h: 2)
+      return legs + [body, arm, arms[1]] + (tick % 20 == 17 ? eyes(13, 2, 1) : eyes(12, 2, 3))
+    case .startle:
+      let up = tick / 2 % 2
+      return legs + [body, Block(x: 4, y: 7 + up, w: 3, h: 6), armsHigh[1]] + eyes(11, 3, 5)
+    case .pant:
+      let arm = tick / 2 % 2 == 0 ? Block(x: 4, y: 7, w: 3, h: 6) : Block(x: 2, y: 11, w: 5, h: 2)
+      return legs + [body, arm, arms[1]] + tired.map { $0.moved(0, -2) }
+        + [Block(x: 8, y: 9 + tick / 2 % 3, w: 1, h: 2, color: blue)]
     case .spent:
       // He shakes his head for a while, then only breathes.
       let beat = tick % 28
@@ -138,29 +165,9 @@ enum Scene {
           Block(x: 12, y: 9 - gulp, w: 15, h: 10 + gulp), Block(x: 10 - push, y: 12, w: 3 + push, h: 3),
           Block(x: 14, y: 12, w: 2, h: 3, color: dark), Block(x: 21, y: 12, w: 2, h: 3, color: dark),
         ]
-    }
-  }
-}
-
-final class FigureView: NSView {
-  var mood = Mood.idle
-  var tick = 0
-  var costume = Costume.original
-  override var isFlipped: Bool { true }
-
-  override func draw(_ dirtyRect: NSRect) {
-    // Costumes are drawn on a grid twice as fine as the scene.
-    let pixel = bounds.width / CGFloat(Scene.width) / 2
-    for one in costume.dress(Scene.blocks(mood, tick), tick) {
-      NSColor(
-        srgbRed: CGFloat(one.color >> 16 & 255) / 255,
-        green: CGFloat(one.color >> 8 & 255) / 255,
-        blue: CGFloat(one.color & 255) / 255, alpha: 1
-      ).setFill()
-      NSRect(
-        x: CGFloat(one.x) * pixel, y: CGFloat(one.y) * pixel,
-        width: CGFloat(one.w) * pixel, height: CGFloat(one.h) * pixel
-      ).fill()
+    case .levelup: return blocks(.cheer, tick)
+    case .search, .surf, .build, .wreck, .lab, .glow, .puff: return working(mood, tick)
+    default: return moving(mood, tick, beat, isLeft)
     }
   }
 }
