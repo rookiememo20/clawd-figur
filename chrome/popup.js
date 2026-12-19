@@ -1,7 +1,7 @@
 // German in a German browser, English everywhere else.
 const isGerman = chrome.i18n.getUILanguage().startsWith('de')
 const local = (english, german) => (isGerman ? german : english)
-const TITLES = { mathe: 'Math', mechanik: 'Mechanic' }
+const TITLES = { mathe: 'Math', mechanik: 'Mechanic', weihnachten: 'Santa', silvester: 'New Year', pirat: 'Pirate', detektiv: 'Detective' }
 
 if (isGerman) {
   document.documentElement.lang = 'de'
@@ -13,12 +13,22 @@ const note = document.getElementById('note')
 
 const costume = document.getElementById('costume')
 
-for (const [name, { title }] of Object.entries(globalThis.clawdCostumes.COSTUMES)) {
-  costume.add(new Option(local(TITLES[name] ?? title, title), name))
+const { COSTUMES, opening, isOpen } = globalThis.clawdCostumes
+// In the order they come. The name of one ahead stays a surprise.
+const inTurn = Object.entries(COSTUMES).sort(([one], [other]) => (opening(one) ?? 0) - (opening(other) ?? 0))
+for (const [name, { title }] of inTurn) {
+  const row = new Option(local(TITLES[name] ?? title, title), name)
+  if (!isOpen(name)) {
+    const at = opening(name)
+    const month = at.getMonth() === 11 ? 'Dec' : 'Jan'
+    row.text = local(`??? (from ${month} ${at.getDate()})`, `??? (ab ${at.getDate()}.${at.getMonth() + 1}.)`)
+    row.disabled = true
+  }
+  costume.add(row)
 }
 chrome.storage.local.get({ isShown: true, costume: 'original' }, saved => {
   shown.checked = saved.isShown
-  costume.value = saved.costume
+  costume.value = COSTUMES[saved.costume] && isOpen(saved.costume) ? saved.costume : 'original'
 })
 costume.addEventListener('change', () =>
   chrome.storage.local.set({ costume: costume.value }),
