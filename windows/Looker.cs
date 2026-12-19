@@ -12,6 +12,8 @@ public sealed class Looker
 {
     static readonly Condition Wanted = new OrCondition(
         Type(ControlType.Button), Type(ControlType.Edit),
+        // A button that opens something can come as one of these.
+        Type(ControlType.SplitButton), Type(ControlType.MenuItem), Type(ControlType.ComboBox),
         Kind("alert"), Kind("Warnung"), Kind("Benachrichtigung"));
 
     readonly HashSet<IntPtr> awake = new HashSet<IntPtr>();
@@ -19,6 +21,7 @@ public sealed class Looker
     IntPtr window;
     int looks;
     bool isSpent, isCompacting, isAway, hasField;
+    int? used;
     string noticesFor;
 
     static Condition Type(ControlType type)
@@ -33,7 +36,7 @@ public sealed class Looker
     }
 
     /// <summary>What the last looks came to, for a report by the person. No names of chats.</summary>
-    public string LastError = "-", LastSearch = "-";
+    public string LastError = "-", LastSearch = "-", LastUsage = "-";
 
     /// <summary>Null when the page could not be read this time.</summary>
     public Sight Look(IntPtr handle, double scale)
@@ -125,10 +128,11 @@ public sealed class Looker
         request.Add(AutomationElement.ControlTypeProperty);
         request.Add(AutomationElement.BoundingRectangleProperty);
         request.Add(AutomationElement.IsOffscreenProperty);
-        List<AutomationElement> all;
+        List<AutomationElement> whole, all;
         using (request.Activate())
         {
-            all = area.FindAll(TreeScope.Descendants, Wanted).Cast<AutomationElement>()
+            whole = area.FindAll(TreeScope.Descendants, Wanted).Cast<AutomationElement>().ToList();
+            all = whole
                 .Where(one => !one.Cached.IsOffscreen && !one.Cached.BoundingRectangle.IsEmpty).ToList();
         }
 
@@ -139,8 +143,14 @@ public sealed class Looker
             var type = one.Cached.ControlType;
             if (type == ControlType.Button) buttons.Add(ControlOf(one));
             else if (type == ControlType.Edit) fields.Add(ControlOf(one));
+            else if (type == ControlType.SplitButton || type == ControlType.MenuItem || type == ControlType.ComboBox) continue;
             else if (Words.IsError(!string.IsNullOrWhiteSpace(one.Cached.Name) ? one.Cached.Name : TextIn(one))) sight.HasError = true;
         }
+        // Its name holds the figure even where the button itself is tucked away.
+        var names = whole.Where(one => one.Cached.ControlType != ControlType.Edit).Select(one => (one.Cached.Name ?? "").Trim()).ToList();
+        sight.Used = names.Select(Words.Used).FirstOrDefault(one => one != null);
+        var shapes = names.Select(Words.UsageShape).Where(one => one != null).Distinct().Take(4).ToList();
+        LastUsage = shapes.Count == 0 ? "-" : string.Join(" | ", shapes);
         var composer = Composer.Find(fields, buttons, scale);
         var field = composer == null ? null : composer.Field;
 
@@ -158,6 +168,9 @@ public sealed class Looker
             sight.HasCorner = true;
             sight.CornerX = composer.Right + 10 * scale;
             sight.CornerY = field.Top - 10 * scale;
+            sight.BoxLeft = field.Left - 10 * scale;
+            var page = area.Current.BoundingRectangle;
+            if (!page.IsEmpty) sight.Low = composer.Low(buttons, page.Bottom, scale);
         }
         // What was read on another page says nothing about this one.
         if (looks % 3 == 1 || sight.Page != noticesFor) ReadNotices(area, field, scale);
@@ -165,7 +178,26 @@ public sealed class Looker
         sight.IsSpent = isSpent;
         sight.IsAway |= isAway;
         sight.IsCompacting = isCompacting;
+        sight.Used = sight.Used ?? used;
         return sight;
+    }
+
+    /// <summary>Where the things on the desktop lie, not what they are.</summary>
+    public static List<Control> Desktop()
+    {
+        var sheet = Native.DesktopSheet();
+        if (sheet == IntPtr.Zero) return new List<Control>();
+        var request = new CacheRequest { TreeScope = TreeScope.Element };
+        request.Add(AutomationElement.BoundingRectangleProperty);
+        request.Add(AutomationElement.IsOffscreenProperty);
+        using (request.Activate())
+            return AutomationElement.FromHandle(sheet).FindAll(TreeScope.Children, Type(ControlType.ListItem)).Cast<AutomationElement>()
+                .Where(one => !one.Cached.IsOffscreen && !one.Cached.BoundingRectangle.IsEmpty).Take(300)
+                .Select(one =>
+                {
+                    var box = one.Cached.BoundingRectangle;
+                    return new Control { Left = box.Left, Top = box.Top, Right = box.Right, Bottom = box.Bottom };
+                }).ToList();
     }
 
     static Control ControlOf(AutomationElement one)
@@ -194,6 +226,7 @@ public sealed class Looker
         request.Add(AutomationElement.NameProperty);
         request.Add(AutomationElement.BoundingRectangleProperty);
         isSpent = isCompacting = isAway = false;
+        used = null;
         using (request.Activate())
         {
             foreach (AutomationElement one in area.FindAll(TreeScope.Descendants, Type(ControlType.Text)))
@@ -207,7 +240,9 @@ public sealed class Looker
                 var middle = (box.Top + box.Bottom) / 2;
                 var isNear = field != null && box.Right > field.Left && box.Left < field.Right
                     && middle > field.Top - 170 * scale && middle < field.Bottom + 80 * scale;
-                if (isNear && Words.IsLimit(said)) isSpent = true;
+                if (!isNear) continue;
+                if (Words.IsLimit(said)) isSpent = true;
+                used = used ?? Words.UsedNotice(said);
             }
         }
     }

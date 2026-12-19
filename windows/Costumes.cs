@@ -17,6 +17,28 @@ public sealed class Costume
     public string[] Body, Lens, Leg, Hand;
     public string[][] Core;
 
+    /// <summary>Only his own colour changes. A glint runs over the two he earns.</summary>
+    public sealed class Shades { public int Base, Light, Dark; public int? Glint; }
+    public Shades Paint;
+    /// <summary>The level from which he may keep it.</summary>
+    public int Needs;
+
+    static Costume Painted(string id, string title, int main, int light, int dark, int? glint = null, int needs = 0)
+    {
+        return new Costume { Id = id, Title = title, Paint = new Shades { Base = main, Light = light, Dark = dark, Glint = glint }, Needs = needs };
+    }
+
+    public static readonly Costume[] Paints =
+    {
+        Painted("blue", "Blau", 0x5b9df0, 0x8fc0ff, 0x3f7bc9),
+        Painted("green", "Grün", 0x5fbf6b, 0x93e09c, 0x43994f),
+        Painted("pink", "Rosa", 0xf28ab8, 0xffb8d6, 0xd16696),
+        Painted("purple", "Lila", 0xa67df0, 0xc9adff, 0x8058c9),
+        Painted("teal", "Türkis", 0x3fc1b5, 0x7fe3da, 0x2a968c),
+        Painted("gold", "Gold", 0xf7c531, 0xffe89a, 0xd1951a, 0xfff3c4, 5),
+        Painted("diamond", "Diamant", 0xb9ecff, 0xffffff, 0x7cc6ea, 0xffffff, 10),
+    };
+
     public static readonly Costume Original = new Costume { Id = "original", Title = "Original" };
 
     public static readonly Costume[] All =
@@ -395,9 +417,506 @@ public sealed class Costume
                 },
             },
         },
+        new Costume
+        {
+            Id = "boxer", Title = "Boxer", Tips = "KKKK",
+            Colors = new Dictionary<char, int>
+            {
+                { 'S', 0xd97757 }, { 'R', 0xe23b3b }, { 'D', 0x7a1a1f }, { 'W', 0xffffff }, { 'G', 0xd9a520 }, { 'Y', 0xffd75a }, { 'B', 0x2f5fd0 }, { 'K', 0x18181b },
+            },
+            Eye = 'K', Limb = 'S',
+            CoreY = 0, LensY = 4,
+            Body = new[]
+            {
+                "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+                "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+                "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+                "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+                "DRRRWWWWWWWWWWWWWWWWWWWWWWWWRRRD",
+                "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+                "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+                "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+                "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+                "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+                "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+                "DRRRSSSSSSSSSSSSSSSSSSSSSSSSRRRD",
+                "DRRRSSSSSSSGGGGGGGGGGSSSSSSSRRRD",
+                "DGGGGGGGGGGGYYYRRYYYGGGGGGGGGGGD",
+                "DGGGGGGGGGGGYYYRRYYYGGGGGGGGGGGD",
+                "DGGGGGGGGGGGYYYRRYYYGGGGGGGGGGGD",
+                "DBWWBBBBBBBBBBBBBBBBBBBBBBBBWWBD",
+                "DBWWBBBBBBBBBBBBBBBBBBBBBBBBWWBD",
+                "DBWWBBBBBBBBBBBBBBBBBBBBBBBBWWBD",
+                "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+            },
+            Lens = new[]
+            {
+                "..",
+            },
+            Leg = new[]
+            {
+                "SSSS",
+                "SSSS",
+                "RRRR",
+                "RWWR",
+                "RRRR",
+                "1111",
+            },
+            Hand = new[]
+            {
+                ".DRRRR..",
+                "DRRRRRWW",
+                "RRRRRRWW",
+                "RRRRRRWW",
+                "RRRRRRWW",
+                "DRRRRRWW",
+                ".DDDDD..",
+                "........",
+            },
+            Core = new[]
+            {
+                new[]
+                {
+                    "...Y...",
+                    "..YYY..",
+                    "YYYYYYY",
+                    ".YYYYY.",
+                    ".Y...Y.",
+                },
+                new[]
+                {
+                    "...W...",
+                    "..WWW..",
+                    "WWWWWWW",
+                    ".WWWWW.",
+                    ".W...W.",
+                },
+            },
+        },
+        new Costume
+        {
+            Id = "weihnachten", Title = "Weihnachtsmann", Tips = "KKKK",
+            Colors = new Dictionary<char, int>
+            {
+                { 'R', 0xd7263d }, { 'D', 0x7e1022 }, { 'W', 0xffffff }, { 'C', 0xd9dde6 }, { 'K', 0x1a1a1f }, { 'P', 0xf7a8b0 }, { 'L', 0x2e9e4f }, { 'G', 0xf2c230 },
+            },
+            Eye = 'K', Limb = 'R',
+            CoreY = 0, LensY = 4,
+            Body = new[]
+            {
+                "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+                "DWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWD",
+                "DWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWD",
+                "DCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD",
+                "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+                "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+                "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+                "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+                "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+                "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+                "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+                "DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRD",
+                "DRRRWWWWWWWWWWWWWWWWWWWWWWWWRRRD",
+                "DRWWWWWWWWWWWWWWWWWWWWWWWWWWWWRD",
+                "DWWWWWWWWWWWDDDDDDDDWWWWWWWWWWWD",
+                "DWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWD",
+                "DCWWWWWWWWWWWWWWWWWWWWWWWWWWWWCD",
+                "DRCWWWWCWWWWWWCWWWWWWCWWWWWWCRRD",
+                "DRRCWWCRRCWWWCRRCWWWCRRCWWWCRRRD",
+                "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+            },
+            Lens = new[]
+            {
+                "..........",
+                "..........",
+                "..........",
+                "..........",
+                "..........",
+                "..........",
+                "..........",
+                "PP......PP",
+                ".PP....PP.",
+            },
+            Leg = new[]
+            {
+                "RRRR",
+                "RRRR",
+                "WWWW",
+                "KKKK",
+                "KKKK",
+                "1111",
+            },
+            Hand = new[]
+            {
+                "........",
+                ".KKKK...",
+                "KKKKKWWW",
+                "KKKKKWWW",
+                "KKKKKWWW",
+                "KKKKKWWW",
+                ".KKKK...",
+                "........",
+            },
+            Core = new[]
+            {
+                new[]
+                {
+                    ".LL...LL.",
+                    "LLLL.LLLL",
+                    ".LLLRLLL.",
+                    "...RGR...",
+                },
+                new[]
+                {
+                    ".LL...LL.",
+                    "LLLL.LLLL",
+                    ".LLGRRLL.",
+                    "...RRG...",
+                },
+            },
+        },
+        new Costume
+        {
+            Id = "silvester", Title = "Silvester", Tips = "GRBL",
+            Colors = new Dictionary<char, int>
+            {
+                { 'N', 0x161b3d }, { 'G', 0xf2c230 }, { 'Y', 0xffe27a }, { 'W', 0xffffff }, { 'R', 0xf2545b }, { 'B', 0x7aa7f0 }, { 'L', 0x5cc26a }, { 'P', 0xe07bd8 }, { 'M', 0x2b3366 }, { 'A', 0xb9c0c9 },
+            },
+            Eye = 'W', Limb = 'M',
+            CoreY = 0, LensY = 4,
+            Body = new[]
+            {
+                "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+                "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+                "GNNRNNNNNNNNNNNNNNNPNNNNNNNNNNNG",
+                "GNNNNNNNNNNNLNNNNNNNNNNNNNNBNNNG",
+                "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+                "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+                "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNRNG",
+                "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+                "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+                "GNYNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+                "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNLNG",
+                "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+                "GNNNNNNNNNNNNNBNNNNNNNNNNNNNNNNG",
+                "GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNG",
+                "GNNNNNNNNGGGNGGGNGGGNGGGNNNNNNNG",
+                "GNNNNLNNNNNGNGNGNNNGNNNGNNNNNNNG",
+                "GNNNNNNNNGGGNGNGNGGGNNGNNNPNNNNG",
+                "GNNNNNNNNGNNNGNGNGNNNNGNNNNNNNNG",
+                "GNNNNNNNNGGGNGGGNGGGNNGNNNNNNNNG",
+                "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+            },
+            Lens = new[]
+            {
+                "....GG....",
+                "...GYYG...",
+                "GGGY..YGGG",
+                "GY......YG",
+                ".GY....YG.",
+                "..G....G..",
+                ".GY....YG.",
+                "GY.GGGG.YG",
+                "GGG....GGG",
+                "..........",
+            },
+            Leg = new[]
+            {
+                "MMMM",
+                "MMMM",
+                "MMMM",
+                "GGGG",
+                "1111",
+                "1111",
+            },
+            Hand = new[]
+            {
+                "Y.W.Y...",
+                ".YWY....",
+                "WWYWW...",
+                ".YWYA...",
+                "Y.W.AA..",
+                ".....AA.",
+                "......AA",
+                ".......A",
+            },
+            Core = new[]
+            {
+                new[]
+                {
+                    "....P....",
+                    ".P..P..P.",
+                    "..P.Y.P..",
+                    "...YYY...",
+                    "PPYYWYYPP",
+                    "...YYY...",
+                    "..P.Y.P..",
+                    ".P..P..P.",
+                    "....P....",
+                },
+                new[]
+                {
+                    "...Y.Y...",
+                    "Y..Y.Y..Y",
+                    "..YYPYY..",
+                    "YY.PWP.YY",
+                    "..YPWPY..",
+                    "YY.PWP.YY",
+                    "..YYPYY..",
+                    "Y..Y.Y..Y",
+                    "...Y.Y...",
+                },
+            },
+        },
+        new Costume
+        {
+            Id = "pirat", Title = "Pirat", Tips = "TTPT",
+            Colors = new Dictionary<char, int>
+            {
+                { 'S', 0xd97757 }, { 'K', 0x15151a }, { 'G', 0xd8b54a }, { 'W', 0xffffff }, { 'R', 0xc8323c }, { 'A', 0xc3cad3 }, { 'T', 0x6b3f1f }, { 'P', 0xc99a5b },
+            },
+            Eye = 'K', Limb = 'S',
+            CoreY = 0, LensY = 4,
+            Body = new[]
+            {
+                "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+                "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+                "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+                "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+                "KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK",
+                "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+                "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+                "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+                "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+                "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+                "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+                "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+                "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+                "KRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRK",
+                "KWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWK",
+                "KRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRK",
+                "KWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWK",
+                "KRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRK",
+                "KWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWK",
+                "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+            },
+            Lens = new[]
+            {
+                "..",
+            },
+            Leg = new[]
+            {
+                "KKKK",
+                "KKKK",
+                "KKKK",
+                "1111",
+                "1111",
+                "1111",
+            },
+            Hand = new[]
+            {
+                "..AAA...",
+                ".A...A..",
+                ".A......",
+                ".A...TTT",
+                "..AAATTT",
+                ".....TTT",
+                "........",
+                "........",
+            },
+            Core = new[]
+            {
+                new[]
+                {
+                    "W.WWW.W",
+                    ".WWWWW.",
+                    ".W.W.W.",
+                    "..WWW..",
+                },
+                new[]
+                {
+                    "W.WWW.W",
+                    ".WWWWW.",
+                    ".WW.WW.",
+                    "..WWW..",
+                },
+            },
+        },
+        new Costume
+        {
+            Id = "astronaut", Title = "Astronaut", Tips = "AAAA",
+            Colors = new Dictionary<char, int>
+            {
+                { 'W', 0xf4f6fa }, { 'A', 0xc3cad6 }, { 'D', 0x6f7889 }, { 'V', 0x1b2a55 }, { 'H', 0x4f6fc2 }, { 'R', 0xf2545b }, { 'Y', 0xffc83d }, { 'L', 0x5cc26a }, { 'B', 0x7aa7f0 },
+            },
+            Eye = 'W', Limb = 'W',
+            CoreY = 0, LensY = 4,
+            Body = new[]
+            {
+                "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                "AWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWA",
+                "AWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWA",
+                "AWWWVVVVVVVVVVVVVVVVVVVVVVVVWWWA",
+                "AWVVHHVVVVVVVVVVVVVVVVVVVVVVVVWA",
+                "AVVHHVVVVVVVVVVVVVVVVVVVVVVVVVVA",
+                "AVHHVVVVVVVVVVVVVVVVVVVVVVVVVVVA",
+                "AVHVVVVVVVVVVVVVVVVVVVVVVVVVVVVA",
+                "AVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVA",
+                "AVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVA",
+                "AVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVA",
+                "AWVVVVVVVVVVVVVVVVVVVVVVVVVVVVWA",
+                "AWWWVVVVVVVVVVVVVVVVVVVVVVVVWWWA",
+                "AWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWA",
+                "AWWWWWWWWWDDDDDDDDDDDDWWWWWWWWWA",
+                "AWAAAAAWWWDAAAAAAAAAADWWWWWWWWWA",
+                "AWABBBAWWWDARAAYAALAADWWWWWWWWWA",
+                "AWAAAAAWWWDAAAAAAAAAADWWWWWWWWWA",
+                "AWWWWWWWWWDDDDDDDDDDDDWWWWWWWWWA",
+                "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            },
+            Lens = new[]
+            {
+                "..",
+            },
+            Leg = new[]
+            {
+                "WWWW",
+                "WWWW",
+                "AAAA",
+                "DDDD",
+                "1111",
+                "1111",
+            },
+            Hand = new[]
+            {
+                "........",
+                ".WWWW...",
+                "WWWWWAAA",
+                "WWWWWAAA",
+                "WWWWWAAA",
+                "WWWWWAAA",
+                ".WWWW...",
+                "........",
+            },
+            Core = new[]
+            {
+                new[]
+                {
+                    "..R..",
+                    ".RRR.",
+                    "..D..",
+                    "..D..",
+                },
+                new[]
+                {
+                    "..D..",
+                    ".DDD.",
+                    "..D..",
+                    "..D..",
+                },
+            },
+        },
+        new Costume
+        {
+            Id = "detektiv", Title = "Detektiv", Tips = "DDDD",
+            Colors = new Dictionary<char, int>
+            {
+                { 'C', 0xc9a46a }, { 'T', 0x9c7a45 }, { 'B', 0x8a6238 }, { 'D', 0x3d2a18 }, { 'K', 0x15151a }, { 'G', 0xe0be52 }, { 'L', 0xbfe3f5 }, { 'S', 0xd97757 }, { 'W', 0xffffff }, { 'Y', 0xfff2b0 },
+            },
+            Eye = 'K', Limb = 'C',
+            CoreY = 0, LensY = 4,
+            Body = new[]
+            {
+                "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+                "DDBBDDBBDDBBDDBBDDBBDDBBDDBBDDBD",
+                "DBDDBBDDBBDDBBDDBBDDBBDDBBDDBBDD",
+                "DBDDBBDDBBDDBBDDBBDDBBDDBBDDBBDD",
+                "DDBBDDBBDDBBDDBBDDBBDDBBDDBBDDBD",
+                "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+                "DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD",
+                "DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD",
+                "DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD",
+                "DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD",
+                "DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD",
+                "DSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSD",
+                "DCCCCCCCCCCCCTTTTTTCCCCCCCCCCCCD",
+                "DTCCCCCCCCCCCCTTTTCCCCCCCCCCCCTD",
+                "DCTCCCCCCKCCCCCTTCCCCCKCCCCCCTCD",
+                "DCCTCCCCCCCCCCCTTCCCCCCCCCCCTCCD",
+                "DCCCTCCCCKCCCCCTTCCCCCKCCCCTCCCD",
+                "DCCCCTCCCCCCCCCTTCCCCCCCCCTCCCCD",
+                "DCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD",
+                "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+            },
+            Lens = new[]
+            {
+                "..",
+            },
+            Leg = new[]
+            {
+                "KKKK",
+                "KKKK",
+                "KKKK",
+                "KKKK",
+                "1111",
+                "1111",
+            },
+            Hand = new[]
+            {
+                ".GGGG...",
+                "GLLLLG..",
+                "GLWLLG..",
+                "GLLLLG..",
+                ".GGGGD..",
+                ".....DD.",
+                "......DD",
+                ".......D",
+            },
+            Core = new[]
+            {
+                new[]
+                {
+                    ".GGG.",
+                    "G...G",
+                    "...G.",
+                    "..G..",
+                    ".....",
+                    "..G..",
+                },
+                new[]
+                {
+                    ".YYY.",
+                    "Y...Y",
+                    "...Y.",
+                    "..Y..",
+                    ".....",
+                    "..Y..",
+                },
+            },
+        },
     };
 
-    public static Costume Named(string id) { return All.FirstOrDefault(one => one.Id == id) ?? Original; }
+    /// <summary>
+    /// Costumes that come one after another, each by the person's own clock.
+    /// Nothing has to be loaded for them.
+    /// </summary>
+    static readonly Dictionary<string, DateTime> Opens = new Dictionary<string, DateTime>
+    {
+        { "boxer", new DateTime(2026, 12, 22, 17, 0, 0) },
+        { "weihnachten", new DateTime(2026, 12, 24, 9, 0, 0) },
+        { "pirat", new DateTime(2026, 12, 30, 17, 0, 0) },
+        { "silvester", new DateTime(2027, 1, 1, 0, 0, 0) },
+        { "astronaut", new DateTime(2027, 1, 5, 17, 0, 0) },
+        { "detektiv", new DateTime(2027, 1, 9, 17, 0, 0) },
+    };
+
+    /// <summary>The local time it comes, or the beginning of time for one that was always there.</summary>
+    public DateTime Opening { get { DateTime at; return Opens.TryGetValue(Id, out at) ? at : Paint != null ? Feature.Play.Opening : DateTime.MinValue; } }
+    public bool IsOpen(DateTime now) { return now >= Opening; }
+    /// <summary>In the order they come.</summary>
+    public static IEnumerable<Costume> InTurn { get { return All.OrderBy(one => one.Opening); } }
+
+    public static Costume Named(string id) { return All.Concat(Paints).FirstOrDefault(one => one.Id == id) ?? Original; }
 
     static string[] Mirror(string[] rows) { return rows.Select(row => new string(row.Reverse().ToArray())).ToArray(); }
 
@@ -438,11 +957,37 @@ public sealed class Costume
         }
     }
 
+    static List<Block> Coat(List<Block> all, int main, Shades paint, int tick)
+    {
+        var to = new List<Block>();
+        for (var n = 0; n < all.Count; n++)
+        {
+            var at = all[n];
+            if (at.Color != Scene.Skin) { to.Add(at); continue; }
+            to.Add(new Block(at.X, at.Y, at.W, at.H, n != main && paint.Glint != null ? paint.Dark : paint.Base));
+            if (n != main) continue;
+            to.Add(new Block(at.X, at.Y, at.W, 2, paint.Light));
+            to.Add(new Block(at.X, at.Y + at.H - 3, at.W, 3, paint.Dark));
+            var x = at.X + tick % 30 * 3;
+            if (paint.Glint != null && x + 3 <= at.X + at.W) to.Add(new Block(x, at.Y, 3, at.H, paint.Glint.Value));
+        }
+        return to;
+    }
+
+    /// <summary>The line of his clothes for line `y` of a body this large. Wider than them, he stretches them.</summary>
+    string RowOf(Block one, int y)
+    {
+        var line = Body[y == one.H - 1 ? 19 : one.H > 20 ? y * 20 / one.H : Math.Min(y, 18)];
+        var row = one.W <= line.Length ? line : new string(Enumerable.Range(0, one.W).Select(x => line[x * line.Length / one.W]).ToArray());
+        return row.Substring(0, one.W - 1) + row[row.Length - 1];
+    }
+
     /// <summary>The scene's rectangles dressed, on a grid twice as fine.</summary>
     public List<Block> Dress(IEnumerable<Block> scene, int tick)
     {
         var all = scene.Select(one => new Block(one.X * 2, one.Y * 2, one.W * 2, one.H * 2, one.Color)).ToList();
         var main = all.FindIndex(one => one.Color == Scene.Skin && one.W >= 30);
+        if (Paint != null) return Coat(all, main, Paint, tick);
         if (Body == null || main < 0) return all;
 
         var body = all[main];
@@ -466,15 +1011,14 @@ public sealed class Costume
             {
                 Fill(to, one.X, one.Y, one.W, one.H, Limb);
                 // However much of him shows, his outline stays closed.
-                Put(to, Enumerable.Range(0, one.H).Select(y => Body[y == one.H - 1 ? 19 : Math.Min(y, 18)])
-                    .Select(row => row.Substring(0, one.W - 1) + row[row.Length - 1]).ToArray(), one.X, one.Y);
+                Put(to, Enumerable.Range(0, one.H).Select(y => RowOf(one, y)).ToArray(), one.X, one.Y);
                 var middle = one.X + one.W / 2;
                 var left = all.Where(isEye).Where(eye => eye.X + eye.W / 2 < middle).ToList();
                 var right = all.Where(isEye).Where(eye => eye.X + eye.W / 2 >= middle).ToList();
                 Action<string[], int, int> center = (rows, sum, y) => Put(to, rows, sum / 2 - rows[0].Length / 2, one.Y + y);
-                center(Core[tick / 4 % 2], left.Max(eye => eye.X + eye.W) + right.Min(eye => eye.X), CoreY);
+                center(Core[tick / 4 % 2], left.Select(eye => eye.X + eye.W).DefaultIfEmpty(middle).Max() + right.Select(eye => eye.X).DefaultIfEmpty(middle).Min(), CoreY);
                 foreach (var eyes in new[] { left, right })
-                    center(Lens, eyes.Min(eye => eye.X) + eyes.Max(eye => eye.X + eye.W), LensY);
+                    center(Lens, eyes.Select(eye => eye.X).DefaultIfEmpty(middle).Min() + eyes.Select(eye => eye.X + eye.W).DefaultIfEmpty(middle).Max(), LensY);
             }
             else if (IsLeg(one))
             {

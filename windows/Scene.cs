@@ -1,7 +1,18 @@
 using System.Collections.Generic;
 using System.Linq;
 
-public enum Mood { Idle, Asleep, Work, Cheer, Shock, Wave, Spent, Vacuum }
+public enum Mood
+{
+    Idle, Asleep, Work, Cheer, Shock, Wave, Spent, Vacuum, Yoyo, Fish, Dance, Study, LevelUp,
+    // Under the pointer.
+    Petted, Angry, Held, Dizzy, Walk, Eat, Round, Kick,
+    // On his way home through the air, and on a window.
+    Glide, Perch,
+    // At the edge of the screen, as it is done, as it failed, and worn out.
+    Peek, Startle, Pant,
+    // With Claude's tools, in the Code tab.
+    Search, Surf, Build, Wreck, Lab, Glow, Puff,
+}
 
 /// <summary>One flat rectangle, in pixels of a 28 x 22 canvas, y down.</summary>
 public struct Block
@@ -16,7 +27,7 @@ public struct Block
     public Block Moved(int dx, int dy) { return new Block(X + dx, Y + dy, W, H, Color); }
 }
 
-public static class Scene
+public static partial class Scene
 {
     public const int Width = 28, Height = 22;
     public const int Skin = 0xd97757;
@@ -89,9 +100,17 @@ public static class Scene
         return blocks.Select(one => one.Moved(dx, dy));
     }
 
-    /// <summary>Back to front. Tick 0 is also the still picture without animation.</summary>
-    public static List<Block> Blocks(Mood mood, int tick)
+    /// <summary>What the show in the menu goes through.</summary>
+    public static readonly Mood[] Show =
     {
+        Mood.Idle, Mood.Asleep, Mood.Work, Mood.Cheer, Mood.Shock, Mood.Wave,
+        Mood.Spent, Mood.Vacuum, Mood.Yoyo, Mood.Fish, Mood.Dance, Mood.Study,
+    };
+
+    /// <summary>Back to front. Tick 0 is also the still picture without animation.</summary>
+    public static List<Block> Blocks(Mood mood, int tick, int beat = 0, bool isLeft = false)
+    {
+        if (mood >= Mood.Search) return Working(mood, tick);
         var all = new List<Block>();
         switch (mood)
         {
@@ -117,6 +136,7 @@ public static class Scene
                 all.Add(new Block(21, 16 + tap, 3, 3));
                 break;
             case Mood.Cheer:
+            case Mood.LevelUp:
                 var jump = new[] { 0, 2, 3, 1 }[tick % 4];
                 all.AddRange(Confetti.Select((bit, i) => bit.Moved(0, (tick + i * 2) % 7)));
                 all.AddRange(Shift(Legs.Concat(new[] { Body }).Concat(ArmsHigh).Concat(Happy), 0, -jump));
@@ -136,11 +156,34 @@ public static class Scene
                 all.Add(tick / 2 % 2 == 0 ? new Block(21, 7, 3, 6) : new Block(21, 11, 5, 2));
                 all.AddRange(Eyes(12, 2, 3));
                 break;
+            case Mood.Peek:
+                // He waves with the arm that is on the screen, and blinks now and then.
+                all.AddRange(Legs);
+                all.Add(Body);
+                all.Add(tick / 2 % 2 == 0 ? new Block(4, 7, 3, 6) : new Block(2, 11, 5, 2));
+                all.Add(Arms[1]);
+                all.AddRange(tick % 20 == 17 ? Eyes(13, 2, 1) : Eyes(12, 2, 3));
+                break;
+            case Mood.Startle:
+                all.AddRange(Legs);
+                all.Add(Body);
+                all.Add(new Block(4, 7 + tick / 2 % 2, 3, 6));
+                all.Add(ArmsHigh[1]);
+                all.AddRange(Eyes(11, 3, 5));
+                break;
+            case Mood.Pant:
+                all.AddRange(Legs);
+                all.Add(Body);
+                all.Add(tick / 2 % 2 == 0 ? new Block(4, 7, 3, 6) : new Block(2, 11, 5, 2));
+                all.Add(Arms[1]);
+                all.AddRange(Shift(Tired, 0, -2));
+                all.Add(new Block(8, 9 + tick / 2 % 3, 1, 2, Blue));
+                break;
             case Mood.Spent:
                 // He shakes his head for a while, then only breathes.
-                var beat = tick % 28;
-                var turn = beat < 16 ? new[] { -1, -2, -1, 0, 1, 2, 1, 0 }[beat % 8] : 0;
-                var sag = beat >= 16 && beat / 4 % 2 == 1 ? 1 : 0;
+                var shake = tick % 28;
+                var turn = shake < 16 ? new[] { -1, -2, -1, 0, 1, 2, 1, 0 }[shake % 8] : 0;
+                var sag = shake >= 16 && shake / 4 % 2 == 1 ? 1 : 0;
                 all.AddRange(Battery);
                 if (tick / 4 % 2 == 0) all.Add(new Block(10, 3, 1, 3, Red));
                 all.AddRange(Legs.Select(one => new Block(one.X, 18, 2, 4)));
@@ -166,6 +209,7 @@ public static class Scene
                 all.Add(new Block(14, 12, 2, 3, Dark));
                 all.Add(new Block(21, 12, 2, 3, Dark));
                 break;
+            default: return Moving(mood, tick, beat, isLeft);
         }
         return all;
     }

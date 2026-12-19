@@ -35,6 +35,14 @@ public sealed class Composer
         return one.Right > Field.Left - 70 * scale && one.Left < Right + 70 * scale;
     }
 
+    /// <summary>What stands at the bottom of the window to the left and right of the message box.</summary>
+    public List<Control> Low(IEnumerable<Control> all, double ground, double scale)
+    {
+        return all.Where(one => one.Bottom > ground - 60 * scale && one.Bottom <= ground + 2 * scale
+            && one.Bottom - one.Top < 80 * scale && one.Width > 20 * scale
+            && (one.Right < Field.Left - 20 * scale || one.Left > Right + 60 * scale)).ToList();
+    }
+
     static Composer Around(Control field, IEnumerable<Control> buttons, double scale)
     {
         var found = new Composer { Field = field, Right = field.Right };
