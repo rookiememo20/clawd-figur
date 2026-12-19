@@ -1,6 +1,6 @@
 {
   "name": "knolle",
-  "version": "0.5.0",
+  "version": "0.15.0",
   "description": "Clawd as a small pixel figure on the message box that shows what Claude is doing",
   "types": "./types/index.d.ts"
 }
