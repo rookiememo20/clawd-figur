@@ -223,13 +223,13 @@ extension Scene {
   }
 
   static let batteryHeight = 15
-  /// The battery he holds up: how much of the five hours is used, in percent.
-  static func battery(_ used: Int) -> [Block] {
+  /// The battery he holds up: how much of a limit is used, in percent, and which.
+  static func battery(_ used: Int, _ limit: String) -> [Block] {
     let inner = 19, x = 3
     let fill = used <= 0 ? 0 : max(1, Int((Double(used) / 100 * Double(inner)).rounded()))
     let color = used < 50 ? green : used < 80 ? yellow : red
     let text = "\(used)%"
-    return sign("5H", 11, 0, white)
+    return written(limit, white)
       + [rect(x, 6, inner + 2, 9, grey), rect(x + inner + 2, 9, 1, 3, grey), rect(x + 1, 7, inner, 7, 0xece7dd)]
       + (fill > 0 ? [rect(x + 1, 7, fill, 7, color)] : [])
       + sign(text, x + 1 + (inner - width(text) + 1) / 2, 8, dark)
@@ -252,6 +252,7 @@ extension Scene {
     }
   }
   private static let signs: [Character: [String]] = [
+    "W": ["1...1", "1...1", "1.1.1", "1.1.1", ".1.1."], "E": ["111", "1..", "11.", "1..", "111"], "K": ["1.1", "1.1", "11.", "1.1", "1.1"],
     "L": ["1..", "1..", "1..", "1..", "111"], "V": ["1.1", "1.1", "1.1", "1.1", ".1."],
     "H": ["1.1", "1.1", "111", "1.1", "1.1"], "%": ["1.1", "..1", ".1.", "1..", "1.1"],
     "0": ["111", "1.1", "1.1", "1.1", "111"], "1": [".1.", "11.", ".1.", ".1.", "111"],

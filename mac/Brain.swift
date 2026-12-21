@@ -213,8 +213,10 @@ struct Sight {
   var hasError = false
   var isSpent = false
   var isCompacting = false
-  /// Used of the five hours in percent, where the app shows its ring.
+  /// Used of the limit the app names, in percent: the one closest to its end.
   var used: Int?
+  /// Which limit it is: "5H", "WEEK", or nothing where the page does not say.
+  var limit = "5H"
   var page: String?
   /// The names of the buttons at the message box, to tell what was missed.
   var nearby: [String] = []
@@ -359,6 +361,11 @@ enum Words {
       return used.flatMap { $0 <= 100 ? $0 : nil }
     }
     return nil
+  }
+  /// Which limit it is: "5H", "WEEK", or nothing where the page does not say.
+  static func limit(_ name: String) -> String {
+    matches("5-hour limit|5-stunden-limit|\\d\\s*%\\s" + Tongues.of + "|" + Tongues.whole, name) ? "5H"
+      : matches("(weekly|wöchentlich)[^%]*%|" + Tongues.week, name) ? "WEEK" : ""
   }
   /// The notice at the message box, like "Over 90% of your 5-hour limit used"
   /// or "5-hour limit at 85%".

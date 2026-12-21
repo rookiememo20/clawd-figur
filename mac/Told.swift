@@ -14,7 +14,9 @@ struct Told {
   var mood = Mood.idle
   var words = ""
   var helpers: [Helper] = []
-  var used: Int?
+  var used: Int?, limit = "5H"
+  /// The five hours alone, and when they begin anew.
+  var hours: (used: Int, ends: Double)?
   /// All tasks done in the Code tab, as the mod counts them.
   var tasks = 0
   var look = Look()
@@ -42,6 +44,10 @@ struct Told {
       return Helper(slot: slot, mood: mood)
     }
     used = (all["used"] as? Int).flatMap { 0...100 ~= $0 ? $0 : nil }
+    if let one = all["limit"] as? String, ["WEEK", ""].contains(one) { limit = one }
+    if let one = all["hours"] as? [String: Any], let used = one["used"] as? Int, 0...100 ~= used, let ends = one["ends"] as? Double {
+      hours = (used, ends / 1000)
+    }
     tasks = min(max(0, all["tasks"] as? Int ?? 0), 1_000_000)
     if let one = all["look"] as? [String: Any] {
       look.season = (one["season"] as? String).flatMap(Season.init)
@@ -56,6 +62,23 @@ struct Told {
 
   static func of(_ session: String, in folder: String = Told.folder) -> Told? {
     FileManager.default.contents(atPath: folder + session + ".json").flatMap(Told.init)
+  }
+
+  /// The five hours as any session last had them. Within one window they only
+  /// grow, so the highest figure of the last window is the newest.
+  static func hours(in folder: String = Told.folder, at now: Double) -> Int? {
+    let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+    let all = names.filter { $0.hasSuffix(".json") }.compactMap { Told.of(String($0.dropLast(5)), in: folder)?.hours }
+      .filter { $0.ends > now && $0.ends < now + 6 * 3600 }
+    guard let last = all.map(\.ends).max() else { return nil }
+    return all.filter { $0.ends > last - 600 }.map(\.used).max()
+  }
+
+  /// The five hours where they are known, unless the week is nearly gone.
+  static func shown(_ last: (percent: Int, limit: String)?, _ hours: Int?) -> (percent: Int, limit: String)? {
+    guard let hours else { return last }
+    if let last, last.limit == "5H" || last.limit == "WEEK" && last.percent >= 90 && last.percent > hours { return last }
+    return (hours, "5H")
   }
 
   /// Sessions not heard of for days leave nothing behind.

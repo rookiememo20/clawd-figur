@@ -404,6 +404,8 @@ func toyTest() -> Int {
     ("Uso: Semanal · Todos los modelos: 40%", 40),
     ("Uso: Contexto 50k / 200k (25%)", nil),
   ] as [(String, Int?)] { check("Ring: \(name)", Words.used(name) == want) }
+  for (name, want) in [("Nutzung: Wöchentlich · alle Modelle: 80%, Zurücksetzung am Mi., 20:00", "WEEK"), ("Weekly · all models: 40%", "WEEK"), ("Nutzung: 45 % des 5-Stunden-Limits, Wird um 05:50 zurückgesetzt", "5H"), ("Usage: 45% of 5-hour limit, Resets in 3 hr", "5H"), ("Nutzungslimits anzeigen · Plan 45%", ""), ("Uso: Semanal · Todos los modelos: 40%", "WEEK"), ("Uso: 45 % del límite de 5 horas", "5H"), ("使用量：5 時間の上限の 45%", "5H")] { check("welches Limit: \(name)", Words.limit(name) == want) }
+  check("die Woche steht über dem Akku", Scene.battery(80, "WEEK").count != Scene.battery(80, "5H").count && Scene.battery(80, "WEEK").allSatisfy { $0.x >= 0 && $0.x + $0.w <= Scene.width })
 
   for (text, want) in [
     ("Über 90 % deines 5-Stunden-Limits genutzt · Wird um 05:50 zurückgesetzt", 90),
@@ -612,7 +614,7 @@ func toyTest() -> Int {
   }
   let full = tell(",\"isGone\":false,\"mood\":\"lab\",\"isAsking\":false,\"words\":\"oops\",\"helpers\":[{\"slot\":1,\"mood\":\"cheer\"}],\"used\":23,\"tasks\":9,\"look\":{\"season\":\"winter\",\"part\":\"day\"},\"word\":{\"at\":999000,\"text\":\"wear gogh\"}")
   check("liest, was die Mod erzählt", full?.mood == .lab && full?.words == "oops" && full?.helpers == [Told.Helper(slot: 1, mood: .cheer)]
-    && full?.used == 23 && full?.tasks == 9 && full?.look.season == .winter && full?.look.part == .day && full?.word?.text == "wear gogh" && full?.word?.at == 999)
+    && full?.used == 23 && full?.limit == "5H" && tell(",\"used\":95,\"limit\":\"WEEK\"")?.limit == "WEEK" && full?.tasks == 9 && full?.look.season == .winter && full?.look.part == .day && full?.word?.text == "wear gogh" && full?.word?.at == 999)
   check("Unsinn zählt nicht", Told(Data("{\"at\":1".utf8)) == nil && Told(Data("[]".utf8)) == nil && tell(",\"mood\":\"xx\",\"used\":400")?.mood == .idle
     && tell(",\"used\":400")?.used == nil)
   check("hier, sobald die Mod ihn abgibt", full?.isHere(isOut: false, at: 1001) == true)
@@ -623,6 +625,17 @@ func toyTest() -> Int {
   let id = "local_15a633d5-ddbb-405a-92ec-1fe9a7531f75"
   try? Data("{\"at\":5000,\"isHis\":false}".utf8).write(to: URL(fileURLWithPath: folder + id + ".json"))
   check("nach dem Namen der Sitzung", Told.of(id, in: folder)?.isHis == false && Told.of(id, in: folder)?.isHere(isOut: false, at: 5) == false && Told.of("local_anders00", in: folder) == nil)
+  let hoursIn = home + "stunden/"
+  try? FileManager.default.createDirectory(atPath: hoursIn, withIntermediateDirectories: true)
+  for (name, used, ends) in [("a", 20, 9000), ("b", 38, 8999), ("c", 99, 4000), ("d", 97, 99_000), ("e", 400, 9000)] {
+    try? Data("{\"at\":1,\"isHis\":true,\"hours\":{\"used\":\(used),\"ends\":\(ends * 1000)}}".utf8).write(to: URL(fileURLWithPath: hoursIn + "local_\(name).json"))
+  }
+  check("5 Stunden aus den Code-Tabs", Told.hours(in: hoursIn, at: 5000) == 38 && Told.hours(in: hoursIn, at: 9001) == nil && Told.hours(in: hoursIn + "x/", at: 5000) == nil)
+  for (last, hours, want) in [((80, "WEEK"), 38, (38, "5H")), ((95, "WEEK"), 38, (95, "WEEK")), ((41, "5H"), 38, (41, "5H")), ((80, "WEEK"), nil, (80, "WEEK")), (nil, 38, (38, "5H"))]
+    as [((Int, String)?, Int?, (Int, String))] {
+    let got = Told.shown(last.map { ($0.0, $0.1) }, hours)
+    check("Akku: \(want)", got?.percent == want.0 && got?.limit == want.1)
+  }
   check("Seiten im Code-Tab", Words.session("/epitaxy/\(id)") == id && Words.session("/code/\(id)/x") == id && Words.session("/epitaxy/session_0123456789") == nil
     && Words.session("/chat/\(id)") == nil && Words.session("/epitaxy/local_..") == nil && Words.session("/epitaxy") == nil)
   Told.tidy(folder, at: Date().addingTimeInterval(2 * 86_400))

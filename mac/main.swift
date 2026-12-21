@@ -68,8 +68,10 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var isHearing = false
   private var mood = Mood.idle, moodFrom = 0
   private var hop = 0
-  /// How much of the five hours is used in percent, and when that was read.
-  private var usage: (percent: Int, at: Double)?
+  /// How much of which limit is used in percent, and when that was read.
+  private var usage: (percent: Int, limit: String, at: Double)?
+  /// The five hours as the Code tab knows them, looked up now and then.
+  private var fiveHours: Int?, fiveHoursAt = 0.0
   private var batteryUntil = 0.0
   private var speech: (text: String, until: Double?)?
   private var isLooking = false
@@ -261,10 +263,10 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// Off his place, or in the hand.
   private var isOut: Bool { toy.isGrabbed || toy.phase != .home }
 
-  private var used: Int? {
-    if let told, told.isFresh(at: now), let used = told.used { return used }
-    if sight?.isSpent == true { return 100 }
-    return usage.flatMap { now - $0.at < Delegate.usageFor ? $0.percent : nil }
+  private var used: (percent: Int, limit: String)? {
+    if let told, told.isFresh(at: now), let used = told.used { return Told.shown((used, told.limit), fiveHours) }
+    let last = usage.flatMap { now - $0.at < Delegate.usageFor ? ($0.percent, $0.limit) : nil }
+    return sight?.isSpent == true ? (100, last?.1 ?? "") : Told.shown(last, fiveHours)
   }
 
   // MARK: clocks
@@ -518,7 +520,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     view.hasCookie = toy.isOffering(mood)
     view.cookieAt = toy.cookieAt
     let isUp = toy.phase == .home && toy.game == nil && batteryUntil > now
-    view.battery = used.flatMap { toy.isHeld ? ($0, 14) : isUp ? ($0, 20) : nil }
+    view.battery = used.flatMap { toy.isHeld ? ($0.percent, $0.limit, 14) : isUp ? ($0.percent, $0.limit, 20) : nil }
     hint.isHidden = hint.stringValue.isEmpty || view.battery != nil || toy.phase != .home || toy.game != nil
     view.needsDisplay = true
     let room = Delegate.room
@@ -675,7 +677,9 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
           if self.chatBox.isGone && !self.toy.isHeld && self.place.isChat(at: Date().timeIntervalSince1970) { self.leave() }
         }
         guard let found else { return }
-        if let used = found.used { self.usage = (used, Date().timeIntervalSince1970) }
+        let time = Date().timeIntervalSince1970
+        if abs(time - self.fiveHoursAt) > 5 { (self.fiveHours, self.fiveHoursAt) = (Told.hours(at: time), time) }
+        if let used = found.used { self.usage = (used, found.limit, Date().timeIntervalSince1970) }
         if let used = found.isSpent ? 100 : found.used, let news = self.meter.read(used, at: Date().timeIntervalSince1970) {
           if window == nil {
             self.lookIn(news)

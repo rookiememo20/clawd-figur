@@ -24,7 +24,7 @@ final class FigureView: NSView {
   var extras: Extras?
   var score: Int?
   /// The battery, and how many pixels over the ground he holds it.
-  var battery: (used: Int, over: Int)?
+  var battery: (used: Int, limit: String, over: Int)?
   var flying: Flight?
   /// One of his pixels in points.
   var pixel: CGFloat = 4
@@ -75,7 +75,7 @@ final class FigureView: NSView {
     }
     if let battery {
       let up = CGFloat(Scene.height - battery.over - Scene.batteryHeight) * pixel
-      paint(Scene.battery(battery.used), pixel, at: NSPoint(x: origin.x, y: origin.y + up))
+      paint(Scene.battery(battery.used, battery.limit), pixel, at: NSPoint(x: origin.x, y: origin.y + up))
     }
   }
 }
@@ -211,9 +211,9 @@ func snapshotExtras(to path: String) {
     case 12: extras.part = .night
     case 13: extras.part = .morning
     case 14: (extras.hasFlame, extras.hasCrown) = (true, true)
-    case 15: (one.mood, one.battery) = (.held, (23, 14))
-    case 16: (one.mood, one.battery) = (.idle, (100, 20))
-    case 17: (one.mood, one.battery, one.costume) = (.held, (0, 14), .named("pirat"))
+    case 15: (one.mood, one.battery) = (.held, (23, "5H", 14))
+    case 16: (one.mood, one.battery) = (.idle, (100, "WEEK", 20))
+    case 17: (one.mood, one.battery, one.costume) = (.held, (0, "5H", 14), .named("pirat"))
     case 18: (one.mood, extras.minutes) = (.study, 25)
     case 19: (one.mood, extras.level) = (.levelup, 12)
     case 20: one.hasCookie = true

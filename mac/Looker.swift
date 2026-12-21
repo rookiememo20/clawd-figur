@@ -56,7 +56,9 @@ final class Looker {
       return (one, (name(one), box))
     }
     let seen = shown.map(\.1)
-    sight.used = seen.lazy.compactMap { Words.used($0.name) }.first
+    if let ring = seen.first(where: { Words.used($0.name) != nil })?.name {
+      (sight.used, sight.limit) = (Words.used(ring), Words.limit(ring))
+    }
     let composer = Composer.find(texts.compactMap(frame), seen)
     lastField = isQuick ? composer?.field : nil
     // Chats in the sidebar can be named like these buttons.
