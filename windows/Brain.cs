@@ -8,8 +8,10 @@ public sealed class Sight
     public bool IsWorking, IsAsking, HasError, IsSpent, IsCompacting;
     /// <summary>The session runs elsewhere: on another computer or in the cloud.</summary>
     public bool IsAway;
-    /// <summary>Used of the five hours in percent, where the app shows its ring.</summary>
+    /// <summary>Used of the limit the app names, in percent: the one closest to its end.</summary>
     public int? Used;
+    /// <summary>Which limit it is: "5H", "WEEK", or nothing where the page does not say.</summary>
+    public string Limit = "5H";
     public string Page;
     /// <summary>The names of the buttons at the message box, to tell what was missed.</summary>
     public List<string> Nearby = new List<string>();
@@ -388,6 +390,13 @@ public static class Words
     {
         if (name.Length > 300 || !Matches(@"^(view usage|usage|nutzung|plan\b|context|kontext|weekly|wöchentlich|[0-9]{1,3}\s*%)", name)) return null;
         return Regex.Replace(name, @"\p{L}+", one => Matches("^(view|usage|limits?|nutzung|nutzungslimits|anzeigen|plan|context|kontext|window|kontextfenster|weekly|wöchentlich|all|alle|models|modelle|used|verwendet|of|des|hour|stunden|k|m)$", one.Value) ? one.Value : "x");
+    }
+
+    /// <summary>Which limit it is: "5H", "WEEK", or nothing where the page does not say.</summary>
+    public static string LimitOf(string name)
+    {
+        return Matches(@"5-hour limit|5-stunden-limit|[0-9]\s*%\s" + Tongues.Of + "|" + Tongues.Whole, name) ? "5H"
+            : Matches("(weekly|wöchentlich)[^%]*%|" + Tongues.Week, name) ? "WEEK" : "";
     }
 
     /// <summary>The notice at the message box, like "Over 90% of your 5-hour limit used" or "5-hour limit at 85%".</summary>

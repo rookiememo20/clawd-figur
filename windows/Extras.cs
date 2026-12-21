@@ -286,13 +286,13 @@ public static partial class Scene
 
     public const int BatteryHeight = 15;
 
-    /// <summary>The battery he holds up: how much of the five hours is used, in percent.</summary>
-    public static List<Block> BatteryOf(int used)
+    /// <summary>The battery he holds up: how much of a limit is used, in percent, and which.</summary>
+    public static List<Block> BatteryOf(int used, string limit)
     {
         const int inner = 19, x = 3;
         var fill = used <= 0 ? 0 : Math.Max(1, (int)Math.Round(used / 100.0 * inner, MidpointRounding.AwayFromZero));
         var text = used + "%";
-        var all = Sign("5H", 11, 0, White);
+        var all = Written(limit, White);
         all.AddRange(new[] { R(x, 6, inner + 2, 9, Grey), R(x + inner + 2, 9, 1, 3, Grey), R(x + 1, 7, inner, 7, 0xece7dd) });
         if (fill > 0) all.Add(R(x + 1, 7, fill, 7, used < 50 ? Green : used < 80 ? Yellow : Red));
         all.AddRange(Sign(text, x + 1 + (inner - WidthOf(text) + 1) / 2, 8, Dark));
@@ -302,7 +302,7 @@ public static partial class Scene
     /// <summary>Signs above his head.</summary>
     public static List<Block> Written(string word, int color) { return Sign(word, 14 - WidthOf(word) / 2, 0, color); }
 
-    static int WidthOf(string word) { return word.Sum(one => Signs.ContainsKey(one) ? 4 : 1) - 1; }
+    static int WidthOf(string word) { return word.Sum(one => Signs.ContainsKey(one) ? Signs[one][0].Length + 1 : 1) - 1; }
 
     static List<Block> Sign(string word, int from, int y, int color)
     {
@@ -312,15 +312,17 @@ public static partial class Scene
             string[] rows;
             if (!Signs.TryGetValue(one, out rows)) { from++; continue; }
             for (var dy = 0; dy < rows.Length; dy++)
-                for (var dx = 0; dx < 3; dx++)
+                for (var dx = 0; dx < rows[dy].Length; dx++)
                     if (rows[dy][dx] == '1') all.Add(R(from + dx, y + dy, 1, 1, color));
-            from += 4;
+            from += rows[0].Length + 1;
         }
         return all;
     }
 
     static readonly Dictionary<char, string[]> Signs = new Dictionary<char, string[]>
     {
+        { 'W', new[] { "1...1", "1...1", "1.1.1", "1.1.1", ".1.1." } }, { 'E', new[] { "111", "1..", "11.", "1..", "111" } },
+        { 'K', new[] { "1.1", "1.1", "11.", "1.1", "1.1" } },
         { 'L', new[] { "1..", "1..", "1..", "1..", "111" } }, { 'V', new[] { "1.1", "1.1", "1.1", "1.1", ".1." } },
         { 'H', new[] { "1.1", "1.1", "111", "1.1", "1.1" } }, { '%', new[] { "1.1", "..1", ".1.", "1..", "1.1" } },
         { '0', new[] { "111", "1.1", "1.1", "1.1", "111" } }, { '1', new[] { ".1.", "11.", ".1.", ".1.", "111" } },

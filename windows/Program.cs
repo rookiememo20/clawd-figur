@@ -121,8 +121,12 @@ sealed class Figure : Pane
     double focusEnds, batteryUntil, movedAt, playRoom, sayUntil;
     string speech = "";
     int counted, hop, presses, drags;
-    /// <summary>How much of the five hours is used in percent, and when that was read.</summary>
+    /// <summary>How much of which limit is used in percent, and when that was read.</summary>
     int? usage;
+    string limit = "";
+    /// <summary>The five hours as the Code tab knows them, looked up now and then.</summary>
+    int? fiveHours;
+    double fiveHoursAt = -10;
     double usageAt;
     /// <summary>His place: the bottom right corner of him at the message box, in screen pixels.</summary>
     Point home;
@@ -603,7 +607,7 @@ sealed class Figure : Pane
 
     Toy.Limits LimitsOf(Rectangle area)
     {
-        var tall = Used5h == null ? Toy.Height : (14 + Scene.BatteryHeight) * Pixel;
+        var tall = UsedNow == null ? Toy.Height : (14 + Scene.BatteryHeight) * Pixel;
         return new Toy.Limits
         {
             Left = (home.X - area.Left) / Unit - Toy.Width, Right = (home.X - area.Right) / Unit,
@@ -662,18 +666,24 @@ sealed class Figure : Pane
 
     // What he shows.
 
-    /// <summary>How much of the five hours is used in percent, as far as it is known.</summary>
-    int? Used5h
+    /// <summary>How much of the limit is used in percent, as far as it is known.</summary>
+    int? UsedNow
     {
         get
         {
-            if (told != null && told.Used != null && told.IsFresh(Clock)) return told.Used;
-            if (sight != null && sight.IsSpent) return 100;
-            return usage != null && Now - usageAt < UsageFor ? usage : null;
+            return IsHoursUp ? fiveHours : LastUsed;
         }
     }
 
-    bool IsBatteryUp { get { return Used5h != null && (toy.IsHeld || (toy.Now == Toy.Phase.Home && toy.Ball == null && batteryUntil > Now)); } }
+    bool IsToldUsed { get { return told != null && told.Used != null && told.IsFresh(Clock); } }
+    int? LastUsed { get { return IsToldUsed ? told.Used : sight != null && sight.IsSpent ? 100 : IsUsageFresh ? usage : null; } }
+    string LastLimit { get { return IsToldUsed ? told.Limit : IsUsageFresh ? limit : ""; } }
+    bool IsHoursUp { get { return (IsToldUsed || sight == null || !sight.IsSpent) && Told.IsHours(LastUsed, LastLimit, fiveHours); } }
+
+    bool IsUsageFresh { get { return usage != null && Now - usageAt < UsageFor; } }
+    string LimitNow { get { return IsHoursUp ? "5H" : LastLimit; } }
+
+    bool IsBatteryUp { get { return UsedNow != null && (toy.IsHeld || (toy.Now == Toy.Phase.Home && toy.Ball == null && batteryUntil > Now)); } }
 
     void ShowAll()
     {
@@ -740,7 +750,7 @@ sealed class Figure : Pane
             PaintBig(to, Scene.Cookie(0, 0), Math.Max(0, Math.Min(width - 6 * Dot, x)), Math.Max(0, Math.Min(height - 5 * Dot, y)), Dot);
         }
         else if (toy.IsOffering(mood)) PaintBig(to, Scene.Cookie(0, beat / 4 % 2), left, top, Dot);
-        if (isUp) PaintBig(to, Scene.BatteryOf(Used5h.Value), left, top + (Scene.Height - (toy.IsHeld ? 14 : 20) - Scene.BatteryHeight) * Dot, Dot);
+        if (isUp) PaintBig(to, Scene.BatteryOf(UsedNow.Value, LimitNow), left, top + (Scene.Height - (toy.IsHeld ? 14 : 20) - Scene.BatteryHeight) * Dot, Dot);
         else if (toy.Now == Toy.Phase.Home && !isPlaying) DrawSpeech(to);
     }
 
@@ -1002,7 +1012,8 @@ sealed class Figure : Pane
 
     void ReadLimit(Sight found, bool isBehind)
     {
-        if (found.Used != null) { usage = found.Used; usageAt = Now; }
+        if (Math.Abs(Now - fiveHoursAt) > 5) { fiveHours = Told.HoursIn(CodeFolder, Clock); fiveHoursAt = Now; }
+        if (found.Used != null) { usage = found.Used; limit = found.Limit; usageAt = Now; }
         var used = found.IsSpent ? 100 : found.Used;
         var news = used == null ? null : meter.Read(used.Value, Now);
         if (news == null) return;
@@ -1214,7 +1225,7 @@ sealed class Figure : Pane
 
     void ShowBattery()
     {
-        if (Used5h == null) Speak(Local.Of("Claude shows no usage right now", "Claude zeigt gerade keine Nutzung"));
+        if (UsedNow == null) Speak(Local.Of("Claude shows no usage right now", "Claude zeigt gerade keine Nutzung"));
         else batteryUntil = Now + 12;
     }
 

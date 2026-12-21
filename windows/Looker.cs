@@ -148,7 +148,8 @@ public sealed class Looker
         }
         // Its name holds the figure even where the button itself is tucked away.
         var names = whole.Where(one => one.Cached.ControlType != ControlType.Edit).Select(one => (one.Cached.Name ?? "").Trim()).ToList();
-        sight.Used = names.Select(Words.Used).FirstOrDefault(one => one != null);
+        var ring = names.FirstOrDefault(one => Words.Used(one) != null);
+        if (ring != null) { sight.Used = Words.Used(ring); sight.Limit = Words.LimitOf(ring); }
         var shapes = names.Select(Words.UsageShape).Where(one => one != null).Distinct().Take(4).ToList();
         LastUsage = shapes.Count == 0 ? "-" : string.Join(" | ", shapes);
         var composer = Composer.Find(fields, buttons, scale);

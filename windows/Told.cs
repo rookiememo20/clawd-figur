@@ -19,6 +19,12 @@ public sealed class Told
     /// <summary>Without a word from the mod for so long, its session is not running.</summary>
     const double FreshFor = 45;
 
+    [DataContract] sealed class Hours_
+    {
+        [DataMember(Name = "used")] public int? Used { get; set; }
+        [DataMember(Name = "ends")] public double Ends { get; set; }
+    }
+
     [DataContract] sealed class File_
     {
         [DataMember(Name = "at", IsRequired = true)] public double At { get; set; }
@@ -29,6 +35,8 @@ public sealed class Told
         [DataMember(Name = "words")] public string Words { get; set; }
         [DataMember(Name = "helpers")] public List<Helper_> Helpers { get; set; }
         [DataMember(Name = "used")] public int? Used { get; set; }
+        [DataMember(Name = "limit")] public string Limit { get; set; }
+        [DataMember(Name = "hours")] public Hours_ Hours { get; set; }
         [DataMember(Name = "tasks")] public int Tasks { get; set; }
         [DataMember(Name = "look")] public Look_ Look { get; set; }
         [DataMember(Name = "word")] public Word_ Word { get; set; }
@@ -58,6 +66,10 @@ public sealed class Told
     public string Words = "";
     public List<Helper> Helpers = new List<Helper>();
     public int? Used;
+    public string Limit = "5H";
+    /// <summary>The five hours alone, and when they begin anew.</summary>
+    public int? Hours;
+    public double HoursEnd;
     /// <summary>All tasks done in the Code tab, as the mod counts them.</summary>
     public int Tasks;
     /// <summary>A season or a pet to look at for a moment.</summary>
@@ -100,7 +112,8 @@ public sealed class Told
             Mood = Named<Mood>(all.Mood) ?? Mood.Idle, Words = words.Length > 60 ? words.Substring(0, 60) : words,
             Helpers = (all.Helpers ?? new List<Helper_>()).Where(one => one != null && one.Slot >= 0 && Named<Mood>(one.Mood) != null).Take(50)
                 .Select(one => new Helper { Slot = one.Slot, Mood = Named<Mood>(one.Mood).Value }).ToList(),
-            Used = all.Used >= 0 && all.Used <= 100 ? all.Used : null,
+            Used = all.Used >= 0 && all.Used <= 100 ? all.Used : null, Limit = all.Limit == "WEEK" || all.Limit == "" ? all.Limit : "5H",
+            Hours = all.Hours != null && all.Hours.Used >= 0 && all.Hours.Used <= 100 ? all.Hours.Used : null, HoursEnd = all.Hours == null ? 0 : all.Hours.Ends / 1000,
             Tasks = Math.Min(Math.Max(0, all.Tasks), 1000000),
             Season = Named<Season>(look.Season), Part = Named<DayPart>(look.Part),
             Pet = look.Pet >= 0 && look.Pet <= 3 ? look.Pet : null, HasPumpkin = look.HasPumpkin == true,
@@ -120,6 +133,28 @@ public sealed class Told
                 return From(reader.ReadToEnd());
         }
         catch (Exception) { return null; }
+    }
+
+    /// <summary>
+    /// The five hours as any session last had them. Within one window they only
+    /// grow, so the highest figure of the last window is the newest.
+    /// </summary>
+    public static int? HoursIn(string folder, double now)
+    {
+        try
+        {
+            if (!Directory.Exists(folder)) return null;
+            var all = Directory.GetFiles(folder, "local_*.json").Select(path => Of(folder, Path.GetFileNameWithoutExtension(path)))
+                .Where(one => one != null && one.Hours != null && one.HoursEnd > now && one.HoursEnd < now + 6 * 3600).ToList();
+            return all.Count == 0 ? null : all.Where(one => one.HoursEnd > all.Max(other => other.HoursEnd) - 600).Max(one => one.Hours);
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>Whether the five hours are to be shown instead: where they are known, unless the week is nearly gone.</summary>
+    public static bool IsHours(int? last, string limit, int? hours)
+    {
+        return hours != null && !(last != null && (limit == "5H" || (limit == "WEEK" && last >= 90 && last > hours)));
     }
 
     /// <summary>Sessions not heard of for days leave nothing behind.</summary>
