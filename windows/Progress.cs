@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 /// <summary>
@@ -19,18 +20,23 @@ public sealed class Feature
         Play = new Feature(2026, 12, 21, 17),
         // Presents, the seasons and their weather.
         Gifts = new Feature(2026, 12, 25, 10),
+        // The snowman and what he builds in the other seasons.
+        Outside = new Feature(2026, 12, 26, 17),
         // With the parachute and the tops of windows.
         Throwing = new Feature(2026, 12, 27, 17),
         Peek = new Feature(2026, 12, 28, 17),
+        Hours = new Feature(2026, 12, 31, 17),
         Pet = new Feature(2027, 1, 3, 17),
         // Small ones for Claude's helpers, and his looks for its tools.
         Crew = new Feature(2027, 1, 7, 17),
         Music = new Feature(2027, 1, 12, 17),
+        Wings = new Feature(2027, 1, 14, 17),
         // What he does in a long wait, and at night.
         Alone = new Feature(2027, 1, 17, 18),
-        Photo = new Feature(2027, 1, 20, 17);
+        Photo = new Feature(2027, 1, 20, 17),
+        Jet = new Feature(2027, 1, 23, 17);
 
-    static readonly Feature[] All = { Play, Gifts, Throwing, Peek, Pet, Crew, Music, Alone, Photo };
+    static readonly Feature[] All = { Play, Gifts, Outside, Throwing, Peek, Hours, Pet, Crew, Music, Wings, Alone, Photo, Jet };
 
     public DateTime Opening { get { return at; } }
     public bool IsOpen { get { return IsOpenAt(Clock()); } }
@@ -55,9 +61,70 @@ public sealed class Feature
     /// <summary>The show in the menu, as far as he knows it by now.</summary>
     public static IEnumerable<Mood> Show(DateTime now)
     {
-        return Scene.Show.Where(one => one == Mood.Study ? Play.IsOpenAt(now) : one == Mood.Dance ? Music.IsOpenAt(now)
+        return Scene.Show.Where(one => one == Mood.Study ? Play.IsOpenAt(now) : one == Mood.Dance ? Music.IsOpenAt(now) : Scene.Outside.Contains(one) ? Outside.IsOpenAt(now)
             : one != Mood.Yoyo && one != Mood.Fish || Alone.IsOpenAt(now));
     }
+}
+
+/// <summary>How he comes down from high up; the number is the level it comes at.</summary>
+public enum Flight { Chute = 5, Wings = 15, Jet = 20 }
+
+public static class Flights
+{
+    public static readonly Flight[] All = { Flight.Chute, Flight.Wings, Flight.Jet };
+    public static int Needs(Flight one) { return (int)one; }
+    public static string Title(Flight one)
+    {
+        return one == Flight.Chute ? Local.Of("Parachute", "Fallschirm") : one == Flight.Wings ? Local.Of("Wings", "Flügel") : "Jetpack";
+    }
+    public static Feature Comes(Flight one) { return one == Flight.Chute ? Feature.Throwing : one == Flight.Wings ? Feature.Wings : Feature.Jet; }
+    /// <summary>What the person chose, else the best he has by now; null, he just falls.</summary>
+    public static Flight? Own(int level, string chosen, DateTime now)
+    {
+        var open = All.Where(one => Needs(one) <= level && Comes(one).IsOpenAt(now)).Select(one => (Flight?)one).ToList();
+        return open.FirstOrDefault(one => ((int)one).ToString() == chosen) ?? open.LastOrDefault();
+    }
+}
+
+/// <summary>How long Claude was in front of the person, in seconds. Only on this computer.</summary>
+public sealed class Hours
+{
+    public double Chat, Code;
+    double? at;
+
+    /// <summary>`read` answers the stored text of a name, or null.</summary>
+    public static Hours From(Func<string, string> read)
+    {
+        Func<string, double> number = name =>
+        {
+            double value;
+            return double.TryParse(read(name), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && value > 0 && value < 1e10 ? value : 0;
+        };
+        return new Hours { Chat = number("chatSeconds"), Code = number("codeSeconds") };
+    }
+
+    public void Keep(Action<string, string> write)
+    {
+        write("chatSeconds", Chat.ToString("0", CultureInfo.InvariantCulture));
+        write("codeSeconds", Code.ToString("0", CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Again and again: where the person is now, or null for elsewhere. What he says as a round number is reached, or null.</summary>
+    public string Pass(bool? isCode, double now)
+    {
+        var last = at;
+        at = isCode == null ? (double?)null : now;
+        // A longer gap was sleep.
+        if (isCode == null || last == null || now <= last || now - last >= 3) return null;
+        var before = (int)((isCode.Value ? Code : Chat) / 3600);
+        if (isCode.Value) Code += now - last.Value; else Chat += now - last.Value;
+        var hours = (int)((isCode.Value ? Code : Chat) / 3600);
+        if (hours <= before || hours != 10 && hours != 25 && hours != 50 && hours % 100 != 0) return null;
+        return isCode.Value ? Local.Of(hours + " hours in Code!", "Schon " + hours + " Stunden in Code!") : Local.Of(hours + " hours in chat!", "Schon " + hours + " Stunden im Chat!");
+    }
+
+    static string Span(double seconds) { return seconds < 3600 ? (int)(seconds / 60) + " min" : (int)(seconds / 3600) + Local.Of(" h", " Std."); }
+    public string Text { get { return Local.Of("With Claude: " + Span(Chat) + " in chat · " + Span(Code) + " in Code", "Mit Claude: " + Span(Chat) + " im Chat · " + Span(Code) + " in Code"); } }
 }
 
 /// <summary>

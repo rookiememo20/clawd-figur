@@ -7,7 +7,9 @@ public enum Mood
     // Under the pointer.
     Petted, Angry, Held, Dizzy, Walk, Eat, Round, Kick,
     // On his way home through the air, and on a window.
-    Glide, Perch,
+    Glide, Soar, Perch,
+    // What he builds in each season.
+    Snowman, Garden, Beach, Leaves,
     // At the edge of the screen, as it is done, as it failed, and worn out.
     Peek, Startle, Pant,
     // With Claude's tools, in the Code tab.
@@ -100,17 +102,22 @@ public static partial class Scene
         return blocks.Select(one => one.Moved(dx, dy));
     }
 
+    /// <summary>In the order of the seasons.</summary>
+    public static readonly Mood[] Outside = { Mood.Snowman, Mood.Garden, Mood.Beach, Mood.Leaves };
+
     /// <summary>What the show in the menu goes through.</summary>
     public static readonly Mood[] Show =
     {
         Mood.Idle, Mood.Asleep, Mood.Work, Mood.Cheer, Mood.Shock, Mood.Wave,
         Mood.Spent, Mood.Vacuum, Mood.Yoyo, Mood.Fish, Mood.Dance, Mood.Study,
+        Mood.Snowman, Mood.Garden, Mood.Beach, Mood.Leaves,
     };
 
     /// <summary>Back to front. Tick 0 is also the still picture without animation.</summary>
     public static List<Block> Blocks(Mood mood, int tick, int beat = 0, bool isLeft = false)
     {
         if (mood >= Mood.Search) return Working(mood, tick);
+        if (Outside.Contains(mood)) return Built(mood, tick);
         var all = new List<Block>();
         switch (mood)
         {

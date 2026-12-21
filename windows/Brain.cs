@@ -19,6 +19,8 @@ public sealed class Sight
     /// <summary>Where the message box begins on the left, and what stands at the bottom of the window beside it.</summary>
     public double BoxLeft;
     public List<Control> Low = new List<Control>();
+    /// <summary>The message boxes of chats beside it: he can land there.</summary>
+    public List<Control> Side = new List<Control>();
 }
 
 /// <summary>
@@ -63,6 +65,12 @@ public sealed class Brain
     public const double DoneAfter = 1.5;
     /// <summary>In a long answer he takes breaks, of this length each.</summary>
     const double BoredAfter = 180, BreakFor = 20;
+    /// <summary>Left alone he goes and builds something, for so long, and again after a while.</summary>
+    const double OutsideAfter = 25, OutsideFor = 24, OutsideEvery = 180;
+    /// <summary>What the season has him build; null, he stays as he is.</summary>
+    public Mood? Outside;
+    double restSince;
+    public bool IsPosing { get { return poses.Count > 0; } }
     /// <summary>Whether he takes breaks in a long wait.</summary>
     public bool GetsBored = true;
 
@@ -90,7 +98,7 @@ public sealed class Brain
     /// <summary>Beside the person, as long as the focus time runs.</summary>
     public bool IsStudying;
 
-    public Brain(double now) { quietSince = now; }
+    public Brain(double now) { quietSince = restSince = now; }
 
     /// <summary>With music he dances while nothing else is on. Awake for a while after it.</summary>
     public void Hear(bool isOn, double now)
@@ -108,7 +116,7 @@ public sealed class Brain
     public bool IsDancing(double now) { return now < danceUntil; }
     public void Dance(double now) { danceUntil = IsDancing(now) ? 0 : now + 180; }
     /// <summary>Touched he is awake.</summary>
-    public void Wake(double now) { quietSince = now; }
+    public void Wake(double now) { quietSince = restSince = now; }
 
     /// <summary>Where the mod tells of the session, it also counts and reacts.</summary>
     public void See(Sight sight, double now, bool isTold = false)
@@ -171,6 +179,14 @@ public sealed class Brain
     }
 
     public Mood MoodAt(double now)
+    {
+        var one = Plain(now);
+        if (one != Mood.Idle || IsPosing || Outside == null) { restSince = now; return one; }
+        var rest = (now - restSince) % OutsideEvery - OutsideAfter;
+        return rest >= 0 && rest < OutsideFor ? Outside.Value : one;
+    }
+
+    Mood Plain(double now)
     {
         if (poses.Count > 0)
         {

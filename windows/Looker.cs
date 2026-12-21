@@ -167,7 +167,14 @@ public sealed class Looker
             if (sight.Nearby.Any(Words.IsStopNearby)) sight.IsWorking = true;
             sight.HasCorner = true;
             sight.CornerX = composer.Right + 10 * scale;
-            sight.CornerY = field.Top - 10 * scale;
+            // Under a mod's bar he would stand in it: he stands on it.
+            var edit = all.First(one => one.Cached.ControlType == ControlType.Edit && one.Cached.BoundingRectangle.Left == field.Left && one.Cached.BoundingRectangle.Top == field.Top);
+            var card = composer.Card(Around(edit, 12), scale);
+            var bar = card == null ? null : all.Where(one => one.Cached.ControlType == ControlType.Button)
+                .Where(one => one.Cached.BoundingRectangle.Bottom < card.Top && one.Cached.BoundingRectangle.Bottom > card.Top - 200 * scale)
+                .Select(one => Around(one, 5).FirstOrDefault(box => Composer.IsBar(box, card, scale))).FirstOrDefault(one => one != null);
+            sight.CornerY = card == null ? field.Top - 10 * scale : (bar ?? card).Top + 2 * scale;
+            sight.Side = composer.Side;
             sight.BoxLeft = field.Left - 10 * scale;
             var page = area.Current.BoundingRectangle;
             if (!page.IsEmpty) sight.Low = composer.Low(buttons, page.Bottom, scale);
@@ -208,6 +215,18 @@ public sealed class Looker
             Name = (one.Cached.Name ?? "").Trim(),
             Left = box.Left, Top = box.Top, Right = box.Right, Bottom = box.Bottom,
         };
+    }
+
+    /// <summary>The places of what holds it, from the inside out.</summary>
+    static IEnumerable<Control> Around(AutomationElement one, int steps)
+    {
+        for (var i = 0; i < steps; i++)
+        {
+            one = TreeWalker.RawViewWalker.GetParent(one);
+            if (one == null) yield break;
+            var all = one.Current.BoundingRectangle;
+            if (!all.IsEmpty) yield return new Control { Left = all.Left, Top = all.Top, Right = all.Right, Bottom = all.Bottom };
+        }
     }
 
     /// <summary>Right below the message box, not in a panel beside it.</summary>

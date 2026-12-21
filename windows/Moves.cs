@@ -27,6 +27,111 @@ public static partial class Scene
         return all;
     }
 
+    /// <summary>Beating at his sides, wherever this pose has them.</summary>
+    public static List<Block> Wings(IEnumerable<Block> him, int tick)
+    {
+        var all = new List<Block>();
+        var found = him.Where(one => one.Color == Skin && one.W >= 14 && one.H >= 8).Take(1).ToArray();
+        if (found.Length == 0) return all;
+        // Each row: how far from the top of his body, from his side, and how wide.
+        var up = new[] { -3, 4, 2, -2, 2, 4, -1, 1, 5, 0, 0, 6, 1, 0, 5, 2, 0, 4, 3, 0, 2 };
+        var down = new[] { 1, 0, 3, 2, 0, 5, 3, 0, 6, 4, 0, 6, 5, 1, 5, 6, 2, 4, 7, 4, 2 };
+        var rows = tick / 2 % 2 == 0 ? up : down;
+        for (var i = 0; i < rows.Length; i += 3)
+        {
+            int w = rows[i + 2], y = found[0].Y + rows[i], left = found[0].X - rows[i + 1] - w, right = found[0].X + found[0].W + rows[i + 1];
+            // Blue enough to be seen on a light page as well.
+            all.AddRange(new[] { R(left, y, w, 1, 0xa9cbf5), R(right, y, w, 1, 0xa9cbf5) });
+            if (w > 2) all.AddRange(new[] { R(left + 1, y, w - 2, 1, 0xe4f0ff), R(right + 1, y, w - 2, 1, 0xe4f0ff) });
+        }
+        return all;
+    }
+
+    /// <summary>Two tanks at his sides, and the fire under them.</summary>
+    public static List<Block> Jetpack(IEnumerable<Block> him, int tick)
+    {
+        var all = new List<Block>();
+        var found = him.Where(one => one.Color == Skin && one.W >= 14 && one.H >= 8).Take(1).ToArray();
+        if (found.Length == 0) return all;
+        int y = found[0].Y, burns = new[] { 3, 4, 3, 2 }[tick % 4]; // No longer than his own canvas goes down.
+        foreach (var x in new[] { found[0].X - 4, found[0].X + found[0].W })
+            all.AddRange(new[]
+            {
+                R(x, y - 1, 4, 9, Grey), R(x, y - 1, 1, 9, Slate), R(x, y - 2, 4, 1, Red), R(x + 1, y - 3, 2, 1, Red),
+                R(x + 1, y + 8, 2, 1, Slate), R(x, y + 9, 4, burns - 1, Orange), R(x + 1, y + 9, 2, burns, Yellow),
+            });
+        return all;
+    }
+
+    /// <summary>He begins at tick `BuiltAt`; before that, and in the still picture, it is done.</summary>
+    public const int BuiltAt = 40;
+
+    /// <summary>What he builds beside him: a snowman, a flower, a sand castle, a heap of leaves.</summary>
+    static List<Block> Built(Mood mood, int tick)
+    {
+        int t = tick % 160;
+        var isDone = t < BuiltAt;
+        int way = isDone ? 120 : t - BuiltAt, tap = way / 3 % 2;
+        var all = new List<Block>();
+        // Grows from the ground up to `h` within 20 ticks, all sizes around its middle.
+        Action<int, int, int, int, int, int> grow = (from, x, y, w, h, color) =>
+        {
+            if (way < from) return;
+            int part = Math.Min(20, way - from + 5), wide = Math.Max(1, w * part / 20), tall = Math.Max(1, h * part / 20);
+            all.Add(R(x + (w - wide) / 2, y + h - tall, wide, tall, color));
+        };
+        Action<int, Block[]> show = (from, blocks) => { if (way >= from) all.AddRange(blocks); };
+        const int sand = 0xedc97c, sandShade = 0xc99a4e;
+        if (mood == Mood.Beach) all.Add(R(-3, 21, 31, 1, sand));
+        all.AddRange(isDone
+            ? Shift(Legs.Concat(new[] { Body }).Concat(ArmsHigh).Concat(Happy), -5, mood == Mood.Beach ? 0 : -new[] { 0, 1, 2, 1 }[t % 4])
+            : Shift(Legs.Concat(new[] { Body, R(4, 13, 3, 3), R(21, 12 + tap, 3, 3) }).Concat(Shift(Eyes(12, 2, 3), 1, 0)), -5, 0));
+        if (mood == Mood.Snowman)
+        {
+            // Not `Dark`, or a costume takes them for his own eyes.
+            const int snow = 0xe4eefb, shade = 0xb9d2ee, coal = 0x2b2622;
+            grow(0, 18, 16, 10, 6, snow); grow(30, 19, 11, 8, 5, snow); grow(60, 20, 7, 6, 4, snow);
+            show(20, new[] { R(18, 21, 10, 1, shade), R(27, 17, 1, 4, shade) });
+            show(50, new[] { R(19, 15, 8, 1, shade), R(26, 12, 1, 3, shade) });
+            show(80, new[] { R(20, 10, 6, 1, Red), R(24, 11, 2, 3, Red) });
+            show(88, new[] { R(21, 8, 1, 1, coal), R(24, 8, 1, 1, coal), R(22, 13, 1, 1, coal), R(22, 17, 1, 1, coal), R(22, 19, 1, 1, coal) });
+            show(96, new[] { R(22, 9, 3, 1, Orange) });
+            show(106, new[] { R(19, 6, 8, 1, Slate), R(20, 3, 6, 3, Slate), R(20, 5, 6, 1, Red) });
+        }
+        else if (mood == Mood.Garden)
+        {
+            var tall = Math.Min(10, way / 8);
+            all.AddRange(new[] { R(19, 20, 9, 2, 0x7a4a2b), R(20, 19, 7, 1, 0x7a4a2b) });
+            if (tall > 0) all.Add(R(23, 19 - tall, 1, tall, Green));
+            show(45, new[] { R(24, 16, 3, 1, Green), R(25, 15, 2, 1, Green) });
+            show(65, new[] { R(20, 14, 3, 1, Green), R(20, 13, 2, 1, Green) });
+            show(85, new[] { R(22, 7, 3, 3, Pink) });
+            show(105, new[] { R(22, 5, 3, 7, Pink), R(20, 7, 7, 3, Pink), R(21, 6, 5, 5, Pink), R(22, 7, 3, 3, Yellow) });
+            if (way < 95) all.AddRange(new[]
+            {
+                R(17, 9 + tap, 4, 4, Blue), R(18, 8 + tap, 2, 1, Navy), R(21, 9 + tap, 2, 1, Blue),
+                R(23, 11 + way % 4 * 2, 1, 1, Blue), R(22, 12 + (way + 2) % 4 * 2, 1, 1, Blue),
+            });
+        }
+        else if (mood == Mood.Beach)
+        {
+            grow(0, 18, 17, 10, 4, sand); grow(30, 18, 13, 3, 4, sand); grow(45, 25, 13, 3, 4, sand); grow(60, 21, 12, 4, 5, sand);
+            show(80, new[] { R(18, 12, 1, 1, sand), R(20, 12, 1, 1, sand), R(25, 12, 1, 1, sand), R(27, 12, 1, 1, sand), R(21, 11, 1, 1, sand), R(24, 11, 1, 1, sand) });
+            show(90, new[] { R(22, 18, 2, 3, sandShade), R(19, 14, 1, 2, sandShade), R(26, 14, 1, 2, sandShade), R(18, 17, 10, 1, sandShade) });
+            show(106, new[] { R(22, 7, 1, 5, Wood), R(23, 7, 3, 2, Red) });
+            if (!isDone) all.AddRange(new[] { R(17, 13 + tap, 1, 5, Wood), R(16, 17 + tap, 3, 3, Red) });
+        }
+        else
+        {
+            var colors = new[] { Orange, 0xc4553d, 0xb5833a };
+            for (var r = 0; r < Math.Min(7, way / 15); r++)
+                for (var i = 0; i < 10 - r; i++) all.Add(R(18 + r / 2 + i, 21 - r, 1, 1, colors[(i * 5 + r * 7) / 2 % 3]));
+            if (isDone) for (var i = 0; i < 5; i++) all.Add(R(18 + i * 2, 11 - (t + i * 3) % 8, 2, 1, colors[i % 3]));
+            else all.AddRange(new[] { R(17, 11 + tap, 1, 9, Wood), R(16, 20, 4, 1, Slate), R(16, 21, 1, 1, Slate), R(19, 21, 1, 1, Slate) });
+        }
+        return all;
+    }
+
     static Block R(int x, int y, int w, int h, int color = Skin) { return new Block(x, y, w, h, color); }
 
     static IEnumerable<Block> Heart(int x, int y)
@@ -104,6 +209,13 @@ public static partial class Scene
                 all.AddRange(Legs.Select(one => R(one.X + Sway[tick / 2 % 8], 18, 2, 3)));
                 all.Add(Body);
                 all.AddRange(ArmsHigh);
+                all.AddRange(Happy);
+                break;
+            case Mood.Soar:
+                // Arms out, his legs together behind him.
+                all.AddRange(new[] { 8, 10, 16, 18 }.Select(x => R(x, 18, 2, 3 + tick / 3 % 2)));
+                all.Add(Body);
+                all.AddRange(Shift(Arms, 0, -2));
                 all.AddRange(Happy);
                 break;
             case Mood.Perch:

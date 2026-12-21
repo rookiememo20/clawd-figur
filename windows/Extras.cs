@@ -187,6 +187,7 @@ public static partial class Scene
                 R(0, 18, 4, 4, Orange), R(1 + lick, 15 + lick, 2, 3, Orange), R(1, 19, 2, 3, Yellow), R(1 + lick, 18, 1, 1, Yellow),
             });
         }
+        if (mood == Mood.Beach) all.AddRange(new[] { R(1, 11, 16, 1, Dark), R(2, 12, 6, 3, Dark), R(10, 12, 6, 3, Dark), R(3, 12, 2, 1, 0x6f7c96), R(11, 12, 2, 1, 0x6f7c96) });
         if (mood == Mood.LevelUp) all.AddRange(Written("LV" + extras.Level, Yellow));
         if (extras.Minutes > 0 && (mood == Mood.Study || mood == Mood.Work)) all.AddRange(Written(extras.Minutes.ToString(), White));
         return all;
@@ -196,10 +197,10 @@ public static partial class Scene
     public static List<Block> Weather(Mood mood, int tick, Season? season)
     {
         var all = new List<Block>();
-        if (season == null || (mood != Mood.Idle && mood != Mood.Asleep)) return all;
+        if (season == null || (mood != Mood.Idle && mood != Mood.Asleep && !Outside.Contains(mood))) return all;
         if (season == Season.Summer)
         {
-            if (mood != Mood.Idle) return all;
+            if (mood == Mood.Asleep) return all;
             all.Add(R(22, 1, 4, 4, Yellow));
             all.AddRange(tick / 4 % 2 == 0
                 ? new[] { R(23, 0, 2, 6, Yellow), R(21, 2, 6, 2, Yellow) }

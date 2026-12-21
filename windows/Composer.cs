@@ -20,13 +20,40 @@ public sealed class Composer
     public Control Field;
     public List<Control> Buttons = new List<Control>();
     public double Right;
+    /// <summary>The message boxes of chats opened beside this one.</summary>
+    public List<Control> Side = new List<Control>();
 
     public static Composer Find(IEnumerable<Control> fields, IList<Control> buttons, double scale)
     {
         // Lowest first, but one with a send button of its own goes before.
         var all = fields.Where(one => one.Width > 200 * scale).OrderByDescending(one => one.Bottom)
             .Select(one => Around(one, buttons, scale)).ToList();
-        return all.FirstOrDefault(one => one.Buttons.Any(button => Words.IsSend(button.Name))) ?? all.FirstOrDefault();
+        var open = all.Where(one => one.Buttons.Any(button => Words.IsSend(button.Name))).ToList();
+        var found = open.FirstOrDefault() ?? all.FirstOrDefault();
+        if (found != null)
+            found.Side = open.Skip(1).Select(one => new Control
+            {
+                Left = one.Field.Left - 10 * scale, Right = one.Right + 10 * scale,
+                Top = one.Field.Top - 10 * scale, Bottom = one.Field.Bottom + 10 * scale,
+            }).ToList();
+        return found;
+    }
+
+    /// <summary>
+    /// The box itself, of all that is around its field from the inside out: the
+    /// first to reach past the buttons. Pictures and more lines make it taller.
+    /// </summary>
+    public Control Card(IEnumerable<Control> around, double scale)
+    {
+        return around.FirstOrDefault(one => one.Right > Right + 4 * scale && one.Right < Right + 40 * scale
+            && one.Left <= Field.Left && one.Top <= Field.Top && one.Bottom >= Field.Bottom);
+    }
+
+    /// <summary>A mod's bar right over the box, exactly as wide. What scrolls by there is not.</summary>
+    public static bool IsBar(Control one, Control card, double scale)
+    {
+        return Math.Abs(one.Left - card.Left) < 6 * scale && Math.Abs(one.Right - card.Right) < 6 * scale
+            && one.Bottom < card.Top + 2 * scale && one.Bottom > card.Top - 20 * scale && one.Bottom - one.Top < 200 * scale;
     }
 
     /// <summary>In the chat's own column, not in a sidebar or a panel beside it.</summary>

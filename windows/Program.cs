@@ -109,8 +109,11 @@ sealed class Figure : Pane
     double? frontSince;
     double scale = 1;
     Mood mood = Mood.Idle;
+    int moodFrom;
+    string flight = Stored("flight");
     readonly Toy toy = new Toy();
     readonly Progress progress = Progress.From(Stored);
+    readonly Hours hours = Hours.From(Stored);
     readonly Ear ear = new Ear();
     Costume costume;
     Extras extras = new Extras();
@@ -198,10 +201,12 @@ sealed class Figure : Pane
         tick++;
         Ring();
         Offer();
+        Count();
         // Let go of, though nobody told him so.
         if (toy.IsGrabbed && !Native.IsPressed()) LetGo();
         toy.CanPlay = Feature.Play.IsOpen;
         toy.CanThrow = Feature.Throwing.IsOpen;
+        toy.Flight = Flights.Own(progress.Level, flight, Feature.Clock());
         brain.GetsBored = Feature.Alone.IsOpen;
         // In the hand he stays, whatever comes to the front.
         if (!toy.IsHeld && !FindPlace())
@@ -220,7 +225,10 @@ sealed class Figure : Pane
         if (told != null) Listen();
         brain.IsStudying = focusEnds > Clock;
         brain.Told = told != null && told.IsFresh(Clock) ? told.Mood : (Mood?)null;
-        mood = brain.MoodAt(Now);
+        brain.Outside = extras.Season == null || !Feature.Outside.IsOpen ? (Mood?)null : Scene.Outside[(int)extras.Season.Value];
+        var next = brain.MoodAt(Now);
+        if (next != mood) moodFrom = tick;
+        mood = next;
         // Minimized, Claude shows nothing: he rather waits than works for ever.
         if (isStaying && brain.Told == null && !Native.IsOpen(lastClaude) && (mood == Mood.Work || mood == Mood.Wave || mood == Mood.Vacuum)) mood = Mood.Idle;
         if (brain.Done > counted) Reward();
@@ -232,6 +240,15 @@ sealed class Figure : Pane
         if (tick % 4 == 0 && !tray.ContextMenuStrip.Visible)
             foreach (var one in new Form[] { lead, this, yard, crew, ball, hand })
                 if (one.Visible) Native.KeepOnTop(one.Handle);
+    }
+
+    /// <summary>The time with Claude in front; after five minutes without mouse and keyboard nobody is there.</summary>
+    void Count()
+    {
+        var isThere = !isOff && sight != null && sight.Page != null && ClaudeInFront() != IntPtr.Zero && Native.IdleSeconds() < 300;
+        var words = hours.Pass(isThere ? Words.IsCode(sight.Page) : (bool?)null, Now);
+        if (words != null && Feature.Hours.IsOpen) Speak(words);
+        if (tick % 420 == 0 || words != null) hours.Keep(Store);
     }
 
     /// <summary>False, and he is gone, where he has no place right now.</summary>
@@ -610,7 +627,10 @@ sealed class Figure : Pane
         return Windowsill.Tops(Native.Windows(OwnId)).Select(one => new Toy.Ledge
         {
             Left = (home.X - one.Left) / Unit, Right = (home.X - one.Right) / Unit, Y = (home.Y - one.Top) / Unit,
-        }).ToList();
+        }).Concat((sight == null ? new List<global::Control>() : sight.Side).Select(one => new Toy.Ledge
+        {
+            Left = (home.X - one.Left) / Unit, Right = (home.X - one.Right) / Unit, Y = (home.Y - one.Top) / Unit,
+        })).ToList();
     }
 
     /// <summary>The quick clock. He falls, walks and plays by it.</summary>
@@ -685,16 +705,24 @@ sealed class Figure : Pane
         if (ball.Visible) ball.Invalidate();
     }
 
+    /// <summary>What he builds he starts from the beginning.</summary>
+    int BeatOf(Mood pose)
+    {
+        return !Native.HasAnimation() ? 0 : Scene.Outside.Contains(pose) ? tick - moodFrom + (brain.IsPosing ? 0 : Scene.BuiltAt) : tick;
+    }
+
     void DrawAll(Graphics to)
     {
-        int left = (Wide - Scene.Width) * Dot, top = (High - Scene.Height) * Dot, beat = Native.HasAnimation() ? tick : 0;
         var pose = toy.PoseOver(mood);
+        int left = (Wide - Scene.Width) * Dot, top = (High - Scene.Height) * Dot, beat = BeatOf(pose);
         var isUp = IsBatteryUp;
         var isPlaying = toy.Ball != null;
         if (!isPlaying) PaintBig(to, Scene.Weather(pose, beat, extras.Season), left, top, Dot);
         // Worn out he has a small battery of his own, which gives way.
         var him = Scene.Blocks(pose, beat, toy.Beat, toy.IsWalkingLeft).Where(one => pose != Mood.Spent || !isUp || one.Y + one.H > 7).ToList();
-        if (toy.HasChute) PaintBig(to, Scene.Chute(beat), left, top, Dot);
+        if (toy.Flying == Flight.Chute) PaintBig(to, Scene.Chute(beat), left, top, Dot);
+        if (toy.Flying == Flight.Jet) PaintBig(to, Scene.Jetpack(him, beat), left, top, Dot);
+        if (toy.Flying == Flight.Wings) PaintBig(to, Scene.Wings(him, beat), left, top, Dot);
         PaintFine(to, costume.Dress(him, beat), left, top, Dot);
         if (!isPlaying)
         {
@@ -767,7 +795,7 @@ sealed class Figure : Pane
         for (var x = 30; x < side; x += 72) for (var y = 30; y < side; y += 72) fill(dots[paper], x, y, 12, 12);
         // What he stands on: the message box.
         fill(0xf7f3ec, 110, ground, side - 220, 140);
-        int left = (side - Scene.Width * dot) / 2, top = ground - Scene.Height * dot, beat = Native.HasAnimation() ? tick : 0;
+        int left = (side - Scene.Width * dot) / 2, top = ground - Scene.Height * dot, beat = BeatOf(mood);
         PaintBig(to, Scene.Weather(mood, beat, extras.Season), left, top, dot);
         var him = Scene.Blocks(mood, beat);
         PaintFine(to, costume.Dress(him, beat), left, top, dot);
@@ -1099,6 +1127,18 @@ sealed class Figure : Pane
             row.Enabled = isOpen && one.Needs <= progress.Level;
         }
         if (Feature.Play.IsOpen) Grey(Standing());
+        if (Feature.Hours.IsOpen) Grey(hours.Text);
+        if (Feature.Throwing.IsOpen)
+        {
+            var flights = (ToolStripMenuItem)menu.Add(Local.Of("Flying", "Fliegen"));
+            foreach (var one in Flights.All.Where(it => Flights.Comes(it).IsOpen))
+            {
+                var isOpen = Flights.Needs(one) <= progress.Level;
+                var row = Add(flights, Flights.Title(one) + (isOpen ? "" : Local.Of(" (from level ", " (ab Level ") + Flights.Needs(one) + ")"), () => Store("flight", flight = ((int)one).ToString()));
+                row.Checked = one == toy.Flight;
+                row.Enabled = isOpen;
+            }
+        }
         if (Feature.Gifts.IsOpen)
         {
             var hat = (ToolStripMenuItem)menu.Add(Local.Of("Wear hat and present", "Mütze und Geschenk tragen"), null, (s, e) => Turn(ref isBare, "isBare"));
@@ -1528,6 +1568,16 @@ static class Native
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int how);
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+
+    [StructLayout(LayoutKind.Sequential)] struct LastInput { public uint Size, Time; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput last);
+
+    /// <summary>How long nobody has touched mouse or keyboard.</summary>
+    public static double IdleSeconds()
+    {
+        var last = new LastInput { Size = 8 };
+        return GetLastInputInfo(ref last) ? unchecked((uint)Environment.TickCount - last.Time) / 1000.0 : 0;
+    }
 
     /// <summary>A game fills the screen, or somebody presents.</summary>
     public static bool IsPresenting()

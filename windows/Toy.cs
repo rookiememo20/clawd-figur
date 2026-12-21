@@ -25,6 +25,7 @@ public sealed class Toy
     /// <summary>So high over the ground the parachute opens, and how fast he comes down on it.</summary>
     const double ChuteFrom = 260;
     public const double ChuteSpeed = 150;
+    const double JetSpeed = 700, WingSpeed = 450;
     /// <summary>On a window he sits for a while, his legs hanging over its edge.</summary>
     const int SitTicks = 40;
     public const double Hang = 12;
@@ -34,7 +35,7 @@ public sealed class Toy
     const double BodyRight = 14, BodyLeft = 98;
     static readonly Spot Foot = new Spot(104, 10.5);
 
-    public enum Phase { Home, Held, Fall, Sit, Dizzy, Walk }
+    public enum Phase { Home, Held, Fall, Sit, Dizzy, Walk, Homing }
 
     /// <summary>The ball goes to the person, and back as it is clicked.</summary>
     public sealed class Game
@@ -91,6 +92,17 @@ public sealed class Toy
     /// <summary>What stands on the ground of the screens.</summary>
     public List<Hurdle> Hurdles = new List<Hurdle>();
     public bool HasChute { get; private set; }
+    /// <summary>What he has to come down with.</summary>
+    public Flight? Flight = global::Flight.Chute;
+    /// <summary>What of it is out right now.</summary>
+    public Flight? Flying
+    {
+        get
+        {
+            var isLetGo = Now == Phase.Fall && target == null && CanThrow && Flight == global::Flight.Wings;
+            return Now == Phase.Homing || HasChute || isLetGo ? Flight : null;
+        }
+    }
     bool hasBumped, hasSat;
     /// <summary>What he can by now: strokes and cookies, and flying.</summary>
     public bool CanPlay = true, CanThrow = true;
@@ -138,7 +150,8 @@ public sealed class Toy
             if (Ball.Now == Game.Phase.Over) return Ball.Score > 0 ? Mood.Cheer : Mood.Shock;
             return tick < kickUntil ? Mood.Kick : Mood.Idle;
         }
-        if (Now == Phase.Fall) return HasChute ? Mood.Glide : Mood.Held;
+        if (Now == Phase.Fall) return Flying == null ? Mood.Held : Flying == global::Flight.Chute ? Mood.Glide : Mood.Soar;
+        if (Now == Phase.Homing) return Mood.Soar;
         if (Now == Phase.Held) return Mood.Held;
         if (Now == Phase.Sit) return Mood.Perch;
         if (Now == Phase.Dizzy) return Mood.Dizzy;
@@ -436,6 +449,32 @@ public sealed class Toy
         pace = Math.Max(Pace, Math.Abs(Dx - Goal) / 5);
     }
 
+    void HeadHome()
+    {
+        // Home, wherever that is: no screen's border is in his way up there.
+        Now = Phase.Homing;
+        HasChute = isAway = false;
+    }
+
+    /// <summary>Straight to his place, in an arc from above, and gently down on it.</summary>
+    void FlyHome(double dt)
+    {
+        double x = -Dx, y = Math.Min(120, Math.Abs(Dx) / 3) - Dy, far = Math.Sqrt(x * x + y * y);
+        if (far < 4) { Settle(); return; }
+        double fast = Math.Max(60, Math.Min(Flight == global::Flight.Wings ? WingSpeed : JetSpeed, far * 2.5)), part = Math.Min(1, 6 * dt);
+        push += (x / far * fast - push) * part;
+        speed += (-y / far * fast - speed) * part;
+        Dx += push * dt;
+        Dy -= speed * dt;
+        // Carried on by the throw he bounces off the sides and the top, never off the ground.
+        if (walls == null) return;
+        var edge = walls.Value;
+        if (Dx > 0 && Dx > edge.Left && push > 0) { Dx = edge.Left; push *= -0.6; }
+        if (Dx < 0 && Dx < edge.Right && push < 0) { Dx = edge.Right; push *= -0.6; }
+        if (Dy > 0 && Dy > edge.Up && speed < 0) { Dy = edge.Up; speed *= -0.3; }
+        if (Dy < 0 && Dy < edge.Down && speed > 0) { Dy = edge.Down; speed = 0; }
+    }
+
     /// <summary>
     /// One step through the air: off the edges of the screen, on a parachute from
     /// high up, and onto the first window top on his way.
@@ -455,10 +494,17 @@ public sealed class Toy
             return;
         }
         Floor = GroundUnder(Dx + Width / 2);
-        if (CanThrow && !HasChute && speed > 240 && Dy - Floor > ChuteFrom && Math.Abs(push) < Thrown) HasChute = true;
+        var flies = CanThrow && (Flight == global::Flight.Wings || Flight == global::Flight.Jet);
+        if (flies && speed > 0)
+        {
+            // Right before he comes down anywhere he turns for home. The faster he is, the earlier; a jetpack starts as the throw is over.
+            var near = Flight == global::Flight.Jet && speed > 240 && Math.Abs(push) < Thrown ? double.PositiveInfinity : 30 + speed * 0.2;
+            if (Dy - Floor < near || LedgeUnder(Dy, Dy - near) != null) { HeadHome(); return; }
+        }
+        if (CanThrow && Flight != null && !HasChute && speed > 240 && Dy - Floor > ChuteFrom && Math.Abs(push) < Thrown) HasChute = true;
         if (HasChute)
         {
-            speed = Math.Max(ChuteSpeed, speed - 3600 * dt);
+            speed = Math.Max(ChuteSpeed * (Flight == global::Flight.Wings ? 2 : 1), speed - 3600 * dt);
             // He steers for home, gently.
             push += (Math.Max(-70, Math.Min(70, Goal - Dx)) - push) * Math.Min(1, 2 * dt);
         }
@@ -483,7 +529,7 @@ public sealed class Toy
             }
         }
         if (speed <= 0) return;
-        var sill = hasSat || !CanThrow ? null : LedgeUnder(before, Dy);
+        var sill = hasSat || flies || !CanThrow ? null : LedgeUnder(before, Dy);
         if (sill != null)
         {
             Now = Phase.Sit;
@@ -550,6 +596,7 @@ public sealed class Toy
     {
         if (Ball != null) { Play(dt, room); return; }
         if (Now == Phase.Fall) Fly(dt);
+        else if (Now == Phase.Homing) FlyHome(dt);
         else if (Now == Phase.Walk)
         {
             double stop;
