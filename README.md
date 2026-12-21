@@ -39,8 +39,12 @@ He learns new things one after another. You do not need another update for them:
 | Study together | sits with a book and counts the minutes down | December 21 |
 | Finish tasks with Claude | goes up in level and gets a flame or a crown for days in a row; a present a day comes from December 25 on, a pet from January 3 on | December 21 |
 | Throw him (Mac and Windows app) | flies, bounces off the edge of the screen and gets dizzy | December 27 |
-| Let go of him high up (Mac and Windows app) | sails down on a parachute | December 27 |
-| Drop him on another window (Mac and Windows app) | sits on its edge for a while, then jumps home | December 27 |
+| Let go of him high up (Mac and Windows app) | sails down on a parachute from level 5 on; before that he just falls | December 27 |
+| Drop him on another window (Mac and Windows app) | sits on its edge for a while, then jumps home; with a second chat open beside, he also lands on its message box | December 27 |
+| Throw him with wings, from level 15 on (Mac and Windows app) | spreads them and flies home just before he would land | January 14 |
+| Throw him with the jetpack, from level 20 on (Mac and Windows app) | fires it up and flies straight back to his place | January 23 |
+| Leave him alone for a while (Mac and Windows app) | builds a snowman in winter, plants a flower in spring, builds a sand castle in summer and a heap of leaves in autumn | December 26 |
+| Spend time with Claude (Mac and Windows app) | counts the hours in chat and in Code, shows them in his menu and tells you round numbers such as 100 or 300 | December 31 |
 | His pet on the leash (Mac and Windows app) | comes along when you carry or throw him; in his menu under **Pet** you can also leave it away | January 3 |
 | Play music | puts on headphones and dances; while Claude works, he works along with them on | January 12 |
 | Choose **Take his photo** (Mac and Windows app) | gives you a picture of him in your folder Pictures/Clawd | January 20 |
@@ -48,6 +52,8 @@ He learns new things one after another. You do not need another update for them:
 From December 25 on he knows the seasons, with snow in winter, and from January 17 on morning and night. Then he also plays with a yo-yo or goes fishing while Claude takes long.
 
 **He tells you when Claude is done or needs you, from December 28 on.** While you are in another program, the Mac app and the Windows app let him look in from the right side of the screen and wave when Claude has finished. He also comes when Claude waits for your answer, when something went wrong, when your usage limit is almost used up and when it starts anew. Click him to get back to Claude. For the Code tab this needs the mod as well. A chat that is completely hidden behind other windows on a Mac, or minimized, cannot be seen by him. You can turn this off in his menu.
+
+**He counts your hours from version 0.16.0 on**, that is from the day you install it, not those before. He only counts while Claude is in front, and pauses after five minutes without mouse and keyboard. Under **Flying** in his menu you choose what he flies with.
 
 **On Windows he stays while you work in another program** (from 0.15.1 on), as long as you still see his place, for example on a second screen. To keep him there always, turn on **Always there, also over other programs** in his menu.
 
@@ -132,7 +138,7 @@ Commands for something he has yet to learn tell you the day it comes. The old co
 
 The programs and the Chrome extension look for buttons, the message box and error messages, and compare the visible text with fixed notices of the app. For the battery, the Mac app and the Windows app also read the usage figure the Claude app shows. When an answer is done, when Claude waits for you, after an error and when your limit runs low or starts anew, the mod leaves a small file with the time in your Claude folder, so that the apps know about it. For the Code tab the mod and the app also leave each other small files there: what Clawd does right now, his own words, the number of finished tasks and that the app is there. Nothing of your talk with Claude is in them. To dance to your music, the mod in the Code tab, the Mac app and the Windows app look at which program is playing sound, such as Spotify or a browser. The Windows app also checks whether a call is using the microphone, so that he does not dance then. They do not listen in. As he is carried, the two apps look where the icons on your desktop lie, not what they are, so that he can leap over them. To let him land on your windows, the two apps look where windows are, not what is in them. A photo shows only Clawd, nothing of your screen. They store none of it and send nothing. They go online only when you click **Check for updates**: then they ask GitHub for the latest version.
 
-Only on your device Clawd keeps your settings, such as his costume. In the Code tab, the Mac app and the Windows app he also keeps the number of finished tasks, the days in a row, his last present and the best score.
+Only on your device Clawd keeps your settings, such as his costume. In the Code tab, the Mac app and the Windows app he also keeps the number of finished tasks, the days in a row, his last present and the best score. The Mac app and the Windows app also keep how many hours Claude was in front, in chat and in Code. For this they look at how long mouse and keyboard have been at rest, not at what you type.
 
 ## Folders
 
