@@ -69,11 +69,10 @@ final class Looker {
       if sight.nearby.contains(where: Words.isStopNearby) { sight.isWorking = true }
       // Under a mod's bar he would stand in it: he stands on it.
       let card = texts.first { frame($0) == composer.field }.flatMap { composer.card(around($0, 12)) }
-      let bar = card.flatMap { card in
-        shown.lazy.filter { $0.1.frame.maxY < card.minY && $0.1.frame.maxY > card.minY - 200 }
-          .compactMap { self.around($0.0, 5).first { Composer.isBar($0, over: card) } }.first
+      let ground = card.map { card in
+        Composer.top(card, shown.filter { $0.1.frame.maxY < card.minY && $0.1.frame.maxY > card.minY - 200 }.flatMap { around($0.0, 5) })
       }
-      sight.corner = CGPoint(x: composer.right + 10, y: (bar ?? card).map { $0.minY + 2 } ?? composer.field.minY - 10)
+      sight.corner = CGPoint(x: composer.right + 10, y: ground.map { $0.minY + 2 } ?? composer.field.minY - 10)
       sight.side = composer.side
       sight.boxLeft = composer.field.minX - 10
       if let page = frame(area) { sight.low = Composer.low(seen.map(\.frame), on: page.maxY, beside: composer) }
@@ -122,14 +121,19 @@ final class Looker {
         }
       }
     }
-    let isSpent = has(["limit", "usage", "kontingent", "nutzung", "free", "kostenlos"]) { said, box in
+    // One word of every notice, in each of the app's languages.
+    let isSpent = has([
+      "limit", "usage", "kontingent", "nutzung", "free", "kostenlos", "límite", "gratuit", "gratis", "épuisé", "utilisation", "agotado",
+      "esgotado", "esaurit", "uso", "上限", "制限", "利用量", "使用量", "使用クレジット", "無料", "한도", "제한", "사용량", "소진", "무료",
+      "batas", "kuota", "habis", "kehabisan", "सीमा", "उपयोग",
+    ]) { said, box in
       guard let field, box.maxX > field.minX, box.minX < field.maxX, box.midY > field.minY - 170,
         box.midY < field.maxY + 80
       else { return false }
       used = used ?? Words.usedNotice(said)
       return Words.isLimit(said)
     }
-    return (isSpent, has(["compacting", "komprimier"]) { said, _ in Words.isCompacting(said) }, used)
+    return (isSpent, has(["compact", "komprimier", "compatta", "compression", "圧縮", "압축", "memadatkan", "संक्षिप्त"]) { said, _ in Words.isCompacting(said) }, used)
   }
 
   /// Where the things on the desktop lie, not what they are.

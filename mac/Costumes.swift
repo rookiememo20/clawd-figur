@@ -23,17 +23,15 @@ struct Costume {
   /// The level from which he may keep it.
   var needs = 0
 
-  /// Costumes that come one after another: year, month, day and hour, each by
-  /// the person's own clock. Nothing has to be loaded for them.
+  /// Costumes that come one after another: year, month, day and hour, see
+  /// firstMoment. Nothing has to be loaded for them.
   private static let opens: [String: (year: Int, month: Int, day: Int, hour: Int)] = [
     "boxer": (2026, 12, 22, 17), "weihnachten": (2026, 12, 24, 9), "pirat": (2026, 12, 30, 17),
     "silvester": (2027, 1, 1, 0), "astronaut": (2027, 1, 5, 17), "detektiv": (2027, 1, 9, 17),
   ]
   func opening(_ zone: TimeZone = .current) -> Date? {
     guard let at = Costume.opens[id] else { return shades == nil ? nil : Feature.play.opening(zone) }
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = zone
-    return calendar.date(from: DateComponents(year: at.year, month: at.month, day: at.day, hour: at.hour))
+    return firstMoment(at, zone)
   }
   func isOpen(at now: Date = Feature.clock(), _ zone: TimeZone = .current) -> Bool { opening(zone).map { now >= $0 } ?? true }
   /// Its name stays a surprise until then.

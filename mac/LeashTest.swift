@@ -140,9 +140,11 @@ func leashTest() -> Int {
     (.play, "2026-12-21 17"), (.gifts, "2026-12-25 10"), (.outside, "2026-12-26 17"), (.throwing, "2026-12-27 17"), (.peek, "2026-12-28 17"), (.hours, "2026-12-31 17"), (.pet, "2027-01-03 17"),
     (.crew, "2027-01-07 17"), (.music, "2027-01-12 17"), (.wings, "2027-01-14 17"), (.alone, "2027-01-17 18"), (.photo, "2027-01-20 17"), (.jet, "2027-01-23 17"),
   ]
+  let berlin = TimeZone(identifier: "Europe/Berlin")!
   for zone in ["Europe/Berlin", "America/Los_Angeles", "Asia/Tokyo"].compactMap(TimeZone.init(identifier:)) {
     let day = DateFormatter()
-    (day.locale, day.timeZone, day.dateFormat) = (Locale(identifier: "en_US_POSIX"), zone, "yyyy-MM-dd HH")
+    (day.locale, day.timeZone, day.dateFormat) = (Locale(identifier: "en_US_POSIX"), zone.identifier == "Asia/Tokyo" ? zone : berlin, "yyyy-MM-dd HH")
+    // Westlich von Berlin zur deutschen Stunde, östlich zur eigenen.
     check("jede Funktion an ihrem Tag, \(zone.identifier)", plan.map(\.0) == Feature.allCases && plan.allSatisfy { one, at in
       let at = day.date(from: at)!
       return one.opening(zone) == at && !one.isOpen(at: at - 1, zone) && one.isOpen(at: at, zone)

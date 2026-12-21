@@ -33,6 +33,13 @@ struct Composer {
       && one.maxY < card.minY + 2 && one.maxY > card.minY - 20 && one.height < 200
   }
 
+  /// What he stands on: the box, or the highest of the bars piled up on it.
+  static func top(_ card: CGRect, _ boxes: [CGRect]) -> CGRect {
+    var top = card
+    while let bar = boxes.first(where: { $0.minY < top.minY && isBar($0, over: top) }) { top = bar }
+    return top
+  }
+
   /// In the chat's own column, not in a sidebar or a panel beside it.
   func isInColumn(_ one: CGRect) -> Bool { one.maxX > field.minX - 70 && one.minX < right + 70 }
 

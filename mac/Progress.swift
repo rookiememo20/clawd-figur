@@ -1,7 +1,16 @@
 import Foundation
 
-/// What he learns one after another, by the person's own clock. Nothing has to
-/// be loaded for it.
+/// The person's own clock or the German one, whichever is there first: by that one it is announced.
+func firstMoment(_ at: (year: Int, month: Int, day: Int, hour: Int), _ zone: TimeZone) -> Date {
+  // All of it comes in winter, when German time is an hour ahead.
+  [zone, TimeZone(secondsFromGMT: 3600)!].compactMap { zone in
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone
+    return calendar.date(from: DateComponents(year: at.year, month: at.month, day: at.day, hour: at.hour))
+  }.min() ?? .distantPast
+}
+
+/// What he learns one after another, see firstMoment. Nothing has to be loaded for it.
 enum Feature: CaseIterable {
   case play, gifts, outside, throwing, peek, hours, pet, crew, music, wings, alone, photo, jet
 
@@ -31,11 +40,7 @@ enum Feature: CaseIterable {
     case .jet: return (2027, 1, 23, 17)
     }
   }
-  func opening(_ zone: TimeZone = .current) -> Date {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = zone
-    return calendar.date(from: DateComponents(year: at.year, month: at.month, day: at.day, hour: at.hour)) ?? .distantPast
-  }
+  func opening(_ zone: TimeZone = .current) -> Date { firstMoment(at, zone) }
   func isOpen(at now: Date = Feature.clock(), _ zone: TimeZone = .current) -> Bool { now >= opening(zone) }
 
   /// The next day something comes, without telling what.

@@ -90,6 +90,14 @@ func selfTest() {
     failed += 1
     print("FAIL Leiste über dem Eingabefeld", box)
   }
+  // A notice on top of a mod's bar, and an empty line that must not hold him up.
+  let bar = CGRect(x: 320, y: 816, width: 503, height: 48), notice = CGRect(x: 320, y: 759, width: 503, height: 48)
+  let line = CGRect(x: 320, y: 872, width: 503, height: 1), message = CGRect(x: 332, y: 700, width: 479, height: 50)
+  for (boxes, want) in [([], 872), ([line, bar], 816), ([message, notice, line, bar], 759), ([notice], 872)] as [([CGRect], CGFloat)]
+  where Composer.top(card ?? .zero, boxes).minY != want {
+    failed += 1
+    print("FAIL oberste Leiste", want)
+  }
   brain.canSee = false
   check("blind schläft er nicht ein", brain.mood(at: 900), .idle)
   for (name, want) in [("Claude stoppen", true), ("Stopp", true), ("Aufnahme stoppen", false), ("Senden", false)]
@@ -172,7 +180,7 @@ func selfTest() {
   }
   for zone in ["Europe/Berlin", "Pacific/Auckland", "America/Los_Angeles"].map({ TimeZone(identifier: $0)! }) {
     let there = ISO8601DateFormatter()
-    there.timeZone = zone
+    there.timeZone = zone.identifier == "America/Los_Angeles" ? TimeZone(identifier: "Europe/Berlin")! : zone
     there.formatOptions = [.withFullDate, .withTime, .withColonSeparatorInTime]
     for (id, day) in [
       ("boxer", "2026-12-22T17:00:00"), ("weihnachten", "2026-12-24T09:00:00"), ("pirat", "2026-12-30T17:00:00"),

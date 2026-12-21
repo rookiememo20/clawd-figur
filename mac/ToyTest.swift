@@ -392,6 +392,17 @@ func toyTest() -> Int {
     ("Nutzung", nil),
     ("Nutzung der Batterie: 40 % im Test", nil),
     ("Nutzung: 450 % des 5-Stunden-Limits", nil),
+    ("Afficher les limites d’utilisation · Forfait 45 %", 45),
+    ("Utilisation : 45 % de la limite de 5 heures, Se compacte automatiquement", 45),
+    ("Uso: 45 % del límite de 5 horas", 45),
+    ("Uso: 45% do limite de 5 horas", 45),
+    ("Utilizzo: 45% del limite di 5 ore", 45),
+    ("使用量：5 時間の上限の 45%", 45),
+    ("사용량: 5시간 한도의 45%", 45),
+    ("Penggunaan: 45% dari batas 5 jam", 45),
+    ("उपयोग: 5 घंटे की सीमा का 45%", 45),
+    ("Uso: Semanal · Todos los modelos: 40%", 40),
+    ("Uso: Contexto 50k / 200k (25%)", nil),
   ] as [(String, Int?)] { check("Ring: \(name)", Words.used(name) == want) }
 
   for (text, want) in [
@@ -399,7 +410,23 @@ func toyTest() -> Int {
     ("Du hast 75\u{a0}% deines 5-Stunden-Limits genutzt", 75), ("Over 90% of your 5-hour limit used", 90),
     ("You’ve used 75% of your 5-hour limit · Resets at 5:50", 75), ("Über 90 % deines Wochenlimits genutzt", nil),
     ("Ich habe 90 % deines 5-Stunden-Limits geraten", nil),
+    ("5-Stunden-Limit bei 85 %", 85),
+    ("5-hour limit at 85%", 85),
+    ("Wochenlimit bei 77 %", nil),
+    ("Weekly limit at 77%", nil),
+    ("Limite de 5 heures atteinte à 85 %", 85),
+    ("Límite de 5 horas al 85 %", 85),
+    ("Você usou mais de 85% do seu limite de 5 horas", 85),
+    ("5 時間の上限の 85%", 85),
+    ("Limite hebdomadaire atteinte à 77 %", nil),
   ] as [(String, Int?)] { check("Hinweis: \(text)", Words.usedNotice(text) == want) }
+  // Die anderen Sprachen der App, mit ihren eigenen Texten.
+  for (text, want) in [("Arrêter la réponse", true), ("Detener respuesta", true), ("応答を停止", true), ("응답 중단", true), ("Arrêter", false), ("Arrêter le serveur", false)] { check("isStop: \(text)", Words.isStop(text) == want) }
+  for (text, want) in [("Arrêter", true), ("停止", true), ("Arrêter la dictée", false), ("Detener dictado", false)] { check("isStopNearby: \(text)", Words.isStopNearby(text) == want) }
+  for (text, want) in [("Toujours autoriser", true), ("Permitir una vez", true), ("一度だけ許可", true), ("항상 허용", true), ("अनुमति दें", true), ("Refuser", false), ("자동 승인", false)] { check("isAllow: \(text)", Words.isAllow(text) == want) }
+  for (text, want) in [("Limite de 5 heures atteinte", true), ("Has alcanzado tu límite de uso. Vuelve a intentarlo", true), ("Você atingiu seu limite semanal.", true), ("Limite di 5 ore raggiunto", true), ("5 時間の上限に達しました", true), ("5시간 한도에 도달함", true), ("Batas 5 jam tercapai", true), ("5 घंटे की सीमा पूरी हो गई", true), ("Limite de 5 heures atteinte à 85 %", false), ("Has alcanzado el límite de Skills.", false)] { check("isLimit: \(text)", Words.isLimit(text) == want) }
+  for (text, want) in [("Compactage de la session…", true), ("Compactando sesión…", true), ("圧縮中…", true), ("Compactage de la session", false)] { check("isCompacting: \(text)", Words.isCompacting(text) == want) }
+  for text in ["Envoyer", "Enviar mensaje", "メッセージを送信", "Dikte", "Usar el modo de voz"] { check("Senden: \(text)", Words.isSend(text)) }
   check("über seinem Kopf gehört der Klick Claude", !Toy().wants(CGPoint(x: 40, y: 60), .idle))
 
   var brain = Brain(now: 0)
