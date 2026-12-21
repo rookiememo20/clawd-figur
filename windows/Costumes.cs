@@ -897,7 +897,7 @@ public sealed class Costume
     };
 
     /// <summary>
-    /// Costumes that come one after another, each by the person's own clock.
+    /// Costumes that come one after another, see Feature.HasCome.
     /// Nothing has to be loaded for them.
     /// </summary>
     static readonly Dictionary<string, DateTime> Opens = new Dictionary<string, DateTime>
@@ -912,7 +912,7 @@ public sealed class Costume
 
     /// <summary>The local time it comes, or the beginning of time for one that was always there.</summary>
     public DateTime Opening { get { DateTime at; return Opens.TryGetValue(Id, out at) ? at : Paint != null ? Feature.Play.Opening : DateTime.MinValue; } }
-    public bool IsOpen(DateTime now) { return now >= Opening; }
+    public bool IsOpen(DateTime now) { return Feature.HasCome(Opening, now); }
     /// <summary>In the order they come.</summary>
     public static IEnumerable<Costume> InTurn { get { return All.OrderBy(one => one.Opening); } }
 

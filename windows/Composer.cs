@@ -56,6 +56,14 @@ public sealed class Composer
             && one.Bottom < card.Top + 2 * scale && one.Bottom > card.Top - 20 * scale && one.Bottom - one.Top < 200 * scale;
     }
 
+    /// <summary>What he stands on: the box, or the highest of the bars piled up on it.</summary>
+    public static Control Top(Control card, IList<Control> boxes, double scale)
+    {
+        var top = card;
+        for (Control bar; (bar = boxes.FirstOrDefault(one => one.Top < top.Top && IsBar(one, top, scale))) != null;) top = bar;
+        return top;
+    }
+
     /// <summary>In the chat's own column, not in a sidebar or a panel beside it.</summary>
     public bool IsInColumn(Control one, double scale)
     {

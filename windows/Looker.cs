@@ -170,10 +170,10 @@ public sealed class Looker
             // Under a mod's bar he would stand in it: he stands on it.
             var edit = all.First(one => one.Cached.ControlType == ControlType.Edit && one.Cached.BoundingRectangle.Left == field.Left && one.Cached.BoundingRectangle.Top == field.Top);
             var card = composer.Card(Around(edit, 12), scale);
-            var bar = card == null ? null : all.Where(one => one.Cached.ControlType == ControlType.Button)
+            var ground = card == null ? null : Composer.Top(card, all.Where(one => one.Cached.ControlType == ControlType.Button)
                 .Where(one => one.Cached.BoundingRectangle.Bottom < card.Top && one.Cached.BoundingRectangle.Bottom > card.Top - 200 * scale)
-                .Select(one => Around(one, 5).FirstOrDefault(box => Composer.IsBar(box, card, scale))).FirstOrDefault(one => one != null);
-            sight.CornerY = card == null ? field.Top - 10 * scale : (bar ?? card).Top + 2 * scale;
+                .SelectMany(one => Around(one, 5)).ToList(), scale);
+            sight.CornerY = card == null ? field.Top - 10 * scale : ground.Top + 2 * scale;
             sight.Side = composer.Side;
             sight.BoxLeft = field.Left - 10 * scale;
             var page = area.Current.BoundingRectangle;

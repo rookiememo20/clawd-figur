@@ -40,7 +40,15 @@ public sealed class Feature
 
     public DateTime Opening { get { return at; } }
     public bool IsOpen { get { return IsOpenAt(Clock()); } }
-    public bool IsOpenAt(DateTime now) { return now >= at; }
+    /// <summary>
+    /// The person's own clock or the German one, whichever is there first: by that one it is announced.
+    /// All of it comes in winter, when German time is an hour ahead.
+    /// </summary>
+    public static bool HasCome(DateTime at, DateTime now, TimeSpan? offset = null)
+    {
+        return now >= at || now >= at.AddHours(-1) + (offset ?? TimeZoneInfo.Local.GetUtcOffset(now));
+    }
+    public bool IsOpenAt(DateTime now) { return HasCome(at, now); }
 
     /// <summary>The next day something comes, without telling what; null as all is there.</summary>
     public static string Ahead(DateTime now)
