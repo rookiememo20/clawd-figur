@@ -1581,6 +1581,13 @@ test('each costume comes at its own hour, by the clock of the place', () => {
   }
 })
 
+test('west of Germany it comes by the German clock, east of it by the own', () => {
+  const german = Date.UTC(2026, 11, 22, 16)
+  const own = new Date(2026, 11, 22, 17).getTime()
+  expect(isOpen('boxer', Math.min(german, own) - 1)).toBe(false)
+  expect(isOpen('boxer', Math.min(german, own))).toBe(true)
+})
+
 test('a costume ahead stays shut and unnamed, and opens while he runs', async ($, on) => {
   const { costume, clock, kept } = await start($, on, [], {}, new Date(2026, 11, 22, 16, 59).getTime())
   const shut = await $.command.run({ ...command, args: 'boxer' })

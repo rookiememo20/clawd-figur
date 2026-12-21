@@ -1,7 +1,7 @@
 import type { CostumeName } from '../types'
 
-// Costumes that come one after another: year, month from 0, day and hour, each
-// by the person's own clock. Nothing has to be loaded for them.
+// Costumes that come one after another: year, month from 0, day and hour, by
+// the person's own clock or the German one, whichever is there first. Nothing has to be loaded for them.
 const OPENS: Partial<Record<CostumeName, readonly [number, number, number, number]>> = {
   boxer: [2026, 11, 22, 17],
   weihnachten: [2026, 11, 24, 9],
@@ -10,6 +10,8 @@ const OPENS: Partial<Record<CostumeName, readonly [number, number, number, numbe
   astronaut: [2027, 0, 5, 17],
   detektiv: [2027, 0, 9, 17],
 }
+const first = ([year, month, day, hour]: readonly [number, number, number, number]): number =>
+  Math.min(new Date(year, month, day, hour).getTime(), Date.UTC(year, month, day, hour - 1))
 // What he learns one after another, in the same way.
 const LEARNS = {
   // Stroking, cookies, the ball, studying, levels and colours.
@@ -32,12 +34,12 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export const isOpen = (name: CostumeName, now: number): boolean => {
   const at = PAINTS.includes(name) ? LEARNS.play : OPENS[name]
 
-  return at === undefined || now >= new Date(...at).getTime()
+  return at === undefined || now >= first(at)
 }
 
 /** Whether he can do it by now. */
 export const knows = (one: Feature, now: number): boolean =>
-  now >= new Date(...LEARNS[one]).getTime()
+  now >= first(LEARNS[one])
 
 export const dayLearned = (one: Feature): string =>
   `${MONTHS[LEARNS[one][1]]} ${LEARNS[one][2]}`
