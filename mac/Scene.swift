@@ -5,7 +5,9 @@ enum Mood: String, CaseIterable {
   // Under the pointer.
   case petted, angry, held, dizzy, walk, eat, round, kick
   // On his way home through the air, and on a window.
-  case glide, perch
+  case glide, soar, perch
+  // What he builds in each season.
+  case snowman, garden, beach, leaves
   // At the edge of the screen, as it is done, as it failed, and worn out.
   case peek, startle, pant
   // With Claude's tools, in the Code tab.
@@ -14,7 +16,9 @@ enum Mood: String, CaseIterable {
   /// What the show in the menu goes through.
   static let show: [Mood] = [
     .idle, .asleep, .work, .cheer, .shock, .wave, .spent, .vacuum, .yoyo, .fish, .dance, .study,
-  ]
+  ] + outside
+  /// In the order of the seasons.
+  static let outside: [Mood] = [.snowman, .garden, .beach, .leaves]
 }
 
 /// One flat rectangle, in pixels of a 28 x 22 canvas, y down.
@@ -167,6 +171,7 @@ enum Scene {
         ]
     case .levelup: return blocks(.cheer, tick)
     case .search, .surf, .build, .wreck, .lab, .glow, .puff: return working(mood, tick)
+    case .snowman, .garden, .beach, .leaves: return outside(mood, tick)
     default: return moving(mood, tick, beat, isLeft)
     }
   }

@@ -64,6 +64,32 @@ func selfTest() {
     failed += 1
     print("FAIL Chatname in der Seitenleiste")
   }
+  // Measured in the Code tab, with a mod's bar over the box and a chat beside it.
+  let left = CGRect(x: 364, y: 884, width: 451, height: 21), right = CGRect(x: 908, y: 884, width: 546, height: 21)
+  let two = Composer.find([left, right], [("Mit Claude sprechen", CGRect(x: 715, y: 880, width: 28, height: 28)),
+    ("Stopp", CGRect(x: 787, y: 880, width: 28, height: 28)), ("Senden", CGRect(x: 1426, y: 880, width: 28, height: 28))])
+  if two?.field != left || two?.side != [CGRect(x: 898, y: 874, width: 566, height: 41)] || found?.side != [] {
+    failed += 1
+    print("FAIL Chat daneben", two?.side ?? [])
+  }
+  let card = two?.card([
+    CGRect(x: 356, y: 884, width: 459, height: 21), CGRect(x: 328, y: 880, width: 487, height: 28),
+    CGRect(x: 320, y: 872, width: 503, height: 44), CGRect(x: 320, y: 872, width: 503, height: 76), CGRect(x: 288, y: 816, width: 567, height: 132)])
+  // Two lines, or a picture over the text: the buttons are below it, the box is taller.
+  let tall = Composer.find([CGRect(x: 511, y: 848, width: 736, height: 21)], [("Senden", CGRect(x: 1227, y: 880, width: 28, height: 28))])
+  let tallCard = tall?.card([CGRect(x: 503, y: 848, width: 752, height: 60), CGRect(x: 495, y: 751, width: 768, height: 165)])
+  if card != CGRect(x: 320, y: 872, width: 503, height: 44) || tallCard?.minY != 751 {
+    failed += 1
+    print("FAIL Kasten um das Eingabefeld", card ?? .zero, tallCard ?? .zero)
+  }
+  for (box, want) in [
+    (CGRect(x: 320, y: 796, width: 503, height: 68), true), (CGRect(x: 320, y: 816, width: 503, height: 48), true),
+    (CGRect(x: 332, y: 836, width: 483, height: 28), false), (CGRect(x: 288, y: 816, width: 567, height: 48), false),
+    (CGRect(x: 288, y: 816, width: 567, height: 132), false), (CGRect(x: 320, y: 700, width: 503, height: 68), false),
+  ] where Composer.isBar(box, over: card ?? .zero) != want {
+    failed += 1
+    print("FAIL Leiste über dem Eingabefeld", box)
+  }
   brain.canSee = false
   check("blind schläft er nicht ein", brain.mood(at: 900), .idle)
   for (name, want) in [("Claude stoppen", true), ("Stopp", true), ("Aufnahme stoppen", false), ("Senden", false)]
@@ -109,6 +135,34 @@ func selfTest() {
   place.see("/chat/a", at: 20)
   place.see("/epitaxy/local_1", at: 21)
   check("im Code-Tab weg", place.isChat(at: 21), false)
+  var chatBox = ChatBox()
+  var withBox = Sight(page: "/chat/a")
+  withBox.corner = CGPoint(x: 900, y: 700)
+  let hidden = Sight(page: "/chat/a")
+  chatBox.see(withBox)
+  check("Eingabefeld da: er bleibt", chatBox.isGone, false)
+  chatBox.see(hidden)
+  check("Chat kurz ohne Eingabefeld: er bleibt", chatBox.isGone, false)
+  check("beim ersten Fehlen schaut er gleich noch mal", chatBox.isUnsure, true)
+  chatBox.see(nil)
+  chatBox.see(hidden)
+  check("Chat hinter einer Datei versteckt: er geht", chatBox.isGone, true)
+  check("ist er weg, schaut er wieder in Ruhe", chatBox.isUnsure, false)
+  chatBox.see(withBox)
+  check("Chat wieder da: er kommt zurück", chatBox.isGone || chatBox.isUnsure, false)
+  chatBox.see(hidden)
+  chatBox.see(Sight(page: "/epitaxy/local_1"))
+  check("im Code-Tab entscheidet das nicht", chatBox.isGone, false)
+  chatBox.see(withBox)
+  let other = Sight(page: "/chat/b")
+  for _ in 0..<3 { chatBox.see(other) }
+  check("neuer Chat lädt noch: er wartet kurz", chatBox.isGone, false)
+  chatBox.see(other)
+  check("neuer Chat bleibt ohne Eingabefeld: er geht", chatBox.isGone, true)
+  chatBox.see(withBox)
+  chatBox.see(Sight())
+  chatBox.see(hidden)
+  check("ohne gelesene Seite zählt nichts", chatBox.isGone, false)
   for (page, want) in [
     ("/chat/abc", true), ("/new", true), ("/project/x", true), ("/cowork/a", true), ("/task/new", true),
     ("/code/session", false), ("/epitaxy/local_1", false), ("/", false), ("/chats-x", false),

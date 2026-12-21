@@ -6,6 +6,9 @@ import ApplicationServices
 /// nothing and sends nothing.
 final class Looker {
   private var area: AXUIElement?
+  /// Where the field of the last look was, for a glance between two looks.
+  /// Nil where only the long way finds it.
+  private var lastField: CGRect?
   private var pid: pid_t = 0
   private var looks = 0
   private var noticesFor: String?
@@ -42,17 +45,20 @@ final class Looker {
 
     var texts = search(area, "AXTextFieldSearchKey", 20)
     var buttons = search(area, "AXButtonSearchKey", 400)
+    let isQuick = !texts.isEmpty
     if texts.isEmpty || buttons.isEmpty {
       let all = walk(area, 3000)
       texts = all.filter { ["AXTextArea", "AXTextField"].contains(value($0, kAXRoleAttribute) ?? "") }
       buttons = all.filter { value($0, kAXRoleAttribute) == "AXButton" }
     }
-    let seen = buttons.compactMap { one -> Composer.Button? in
+    let shown = buttons.compactMap { one -> (AXUIElement, Composer.Button)? in
       guard let box = frame(one), box.width > 0, box.height > 0 else { return nil }
-      return (name(one), box)
+      return (one, (name(one), box))
     }
+    let seen = shown.map(\.1)
     sight.used = seen.lazy.compactMap { Words.used($0.name) }.first
     let composer = Composer.find(texts.compactMap(frame), seen)
+    lastField = isQuick ? composer?.field : nil
     // Chats in the sidebar can be named like these buttons.
     let near = seen.filter { composer?.isInColumn($0.frame) ?? true }
     sight.isWorking = near.contains { Words.isStop($0.name) }
@@ -61,7 +67,14 @@ final class Looker {
     if let composer {
       sight.nearby = composer.buttons.map(\.name).filter { !$0.isEmpty }
       if sight.nearby.contains(where: Words.isStopNearby) { sight.isWorking = true }
-      sight.corner = CGPoint(x: composer.right + 10, y: composer.field.minY - 10)
+      // Under a mod's bar he would stand in it: he stands on it.
+      let card = texts.first { frame($0) == composer.field }.flatMap { composer.card(around($0, 12)) }
+      let bar = card.flatMap { card in
+        shown.lazy.filter { $0.1.frame.maxY < card.minY && $0.1.frame.maxY > card.minY - 200 }
+          .compactMap { self.around($0.0, 5).first { Composer.isBar($0, over: card) } }.first
+      }
+      sight.corner = CGPoint(x: composer.right + 10, y: (bar ?? card).map { $0.minY + 2 } ?? composer.field.minY - 10)
+      sight.side = composer.side
       sight.boxLeft = composer.field.minX - 10
       if let page = frame(area) { sight.low = Composer.low(seen.map(\.frame), on: page.maxY, beside: composer) }
     }
@@ -77,6 +90,24 @@ final class Looker {
     sight.used = sight.used ?? notices.used
 
     return sight
+  }
+
+  /// The places of what holds it, from the inside out.
+  private func around(_ element: AXUIElement, _ steps: Int) -> [CGRect] {
+    var one = element, all: [CGRect] = []
+    for _ in 0..<steps {
+      guard let above: AXUIElement = value(one, kAXParentAttribute) else { break }
+      if let box = frame(above) { all.append(box) }
+      one = above
+    }
+    return all
+  }
+
+  /// Costs little: whether the field is still where the last look saw it.
+  /// Searched anew, since one taken off the page goes on telling its old place.
+  func stillSeesField() -> Bool {
+    guard let area, let lastField else { return true }
+    return search(area, "AXTextFieldSearchKey", 20).contains { frame($0) == lastField }
   }
 
   /// Limit notices count only at the message box: in a message they are talk.

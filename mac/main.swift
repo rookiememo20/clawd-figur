@@ -32,6 +32,9 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let looker = Looker()
   private let hint = HintView.make()
   private var blindSince: Double?
+  private var chatBox = ChatBox()
+  /// The window he stands in, as long as he does.
+  private var front: (pid: pid_t, window: CGRect)?
   private var panel: Pane!, yardPanel: Pane!, ballPanel: Pane!, peekPanel: Pane!, crewPanel: Pane!
   private let lead = LeashView(frame: NSRect(x: 0, y: 0, width: Leash.side, height: Leash.side))
   private var leash = Leash(), leashPanel: Pane!
@@ -54,6 +57,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var brain = Brain(now: Date().timeIntervalSince1970)
   private var toy = Toy()
   private var progress = Progress(from: .standard)
+  private var hours = Hours(from: .standard)
   private var extras = Extras()
   private var isPlain = UserDefaults.standard.bool(forKey: "isPlain")
   private var isBare = UserDefaults.standard.bool(forKey: "isBare")
@@ -62,7 +66,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var ear = Ear()
   private var isDeaf = UserDefaults.standard.bool(forKey: "isDeaf")
   private var isHearing = false
-  private var mood = Mood.idle
+  private var mood = Mood.idle, moodFrom = 0
   private var hop = 0
   /// How much of the five hours is used in percent, and when that was read.
   private var usage: (percent: Int, at: Double)?
@@ -112,6 +116,12 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in self?.step() }
     RunLoop.main.add(timer, forMode: .common)
     self.timer = timer
+    let blink = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
+      guard let self, let front = self.front, !self.toy.isHeld else { return }
+      self.glance(front.pid, front.window)
+    }
+    blink.tolerance = 0.01
+    RunLoop.main.add(blink, forMode: .common)
 
     if !Looker.isTrusted { Looker.askForTrust() }
   }
@@ -229,7 +239,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// The tops of all windows, as far as nothing in front hides them.
   private func ledges() -> [Toy.Ledge] {
     let top = NSScreen.screens.first?.frame.height ?? 0
-    return tops(windows()).map {
+    return (tops(windows()) + (sight?.side ?? [])).map {
       Toy.Ledge(left: home.x - $0.minX, right: home.x - $0.maxX, y: top - $0.minY - home.y)
     }
   }
@@ -286,6 +296,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func leave() {
+    front = nil
     if toy.isMoving || toy.phase != .home { toy.settle() }
     leash.settle()
     for one in [panel, yardPanel, ballPanel, crewPanel, leashPanel] { one?.orderOut(nil) }
@@ -297,12 +308,14 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let now = now
     focus(now)
     offer(now)
+    count(now)
     // Let go of, though nobody told him so.
     if toy.isGrabbed && NSEvent.pressedMouseButtons == 0 {
       letGo()
       hurry()
     }
     (toy.canPlay, toy.canThrow) = (Feature.play.isOpen(), Feature.throwing.isOpen())
+    toy.flight = .own(progress.level, chosen: UserDefaults.standard.object(forKey: "flight") as? Int)
     // In the hand he stays, whatever comes to the front.
     if !toy.isHeld {
       guard let app = NSWorkspace.shared.frontmostApplication else { return leave() }
@@ -314,11 +327,17 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       if tick % 7 == 5 { readNotes() }
       guard !isHidden, let window = window(of: app.processIdentifier) else { return leave() }
 
-      if tick % 5 == 0 { look(app.processIdentifier, window) }
+      // Hidden, he looks out for the box more often, to be back at once.
+      if tick % 5 == 0 || chatBox.isUnsure || (chatBox.isGone && tick % 2 == 0) {
+        look(app.processIdentifier, window)
+      }
       let session = place.code(at: now)
       told = session.flatMap(tale)
       toldOf = session
       guard place.isChat(at: now) || told?.isHere(isOut: isOut, at: now) == true else { return leave() }
+      // The chat is hidden behind a file: he does not stand on the file.
+      if place.isChat(at: now) && chatBox.isGone { return leave() }
+      front = (app.processIdentifier, window)
       move(over: window)
     }
     if let told { listen(to: told, now) }
@@ -331,13 +350,25 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     brain.getsBored = Feature.alone.isOpen()
     brain.isStudying = focusEnds > now
     brain.told = told.flatMap { $0.isFresh(at: now) ? $0.mood : nil }
-    mood = brain.mood(at: now)
+    brain.outside = Feature.outside.isOpen() ? extras.season.map { Mood.outside[Season.allCases.firstIndex(of: $0)!] } : nil
+    let next = brain.mood(at: now)
+    if next != mood { moodFrom = tick }
+    mood = next
     if brain.done > counted { reward(now) }
     if tick % 7 == 3 { hear() }
     if tick % 7 == 1 { dressUp(now) }
     tell(now)
     show()
     point()
+  }
+
+  /// The time with Claude in front; after five minutes without mouse and keyboard nobody is there.
+  private func count(_ now: Double) {
+    let isThere = !isHidden && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == claudeId
+      && CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) < 300
+    let words = hours.pass(isCode: isThere ? sight?.page.map(Words.isCode) : nil, at: now)
+    if let words, Feature.hours.isOpen() { say(words) }
+    if tick % 420 == 0 || words != nil { hours.keep(in: .standard) }
   }
 
   /// A file just being written is no news: what was known of it holds on.
@@ -477,12 +508,13 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func show() {
     let beat = isStill ? 0 : tick
     view.mood = toy.pose(over: mood)
-    view.tick = beat
+    // What he builds he starts from the beginning.
+    view.tick = !isStill && Mood.outside.contains(view.mood) ? tick - moodFrom + (brain.isPosing ? 0 : Scene.built) : beat
     view.beat = toy.beat
     view.isLeft = toy.isWalkingLeft
     view.extras = toy.game == nil ? extras : nil
     view.score = toy.game?.score
-    view.hasChute = toy.hasChute
+    view.flying = toy.flying
     view.hasCookie = toy.isOffering(mood)
     view.cookieAt = toy.cookieAt
     let isUp = toy.phase == .home && toy.game == nil && batteryUntil > now
@@ -607,6 +639,20 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     hint.frame = NSRect(x: max(0, x), y: Toy.height + 4, width: width, height: 17)
   }
 
+  /// Between two looks: gone the field, he looks at once.
+  private func glance(_ pid: pid_t, _ window: CGRect) {
+    guard !isLooking, sight?.corner != nil else { return }
+    isLooking = true
+    eyes.async { [weak self] in
+      guard let self else { return }
+      let isThere = self.looker.stillSeesField()
+      DispatchQueue.main.async {
+        self.isLooking = false
+        if !isThere { self.look(pid, window) }
+      }
+    }
+  }
+
   private func look(_ pid: pid_t, _ window: CGRect?) {
     guard !isLooking else { return }
     isLooking = true
@@ -622,6 +668,12 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         self.sight = found
         self.place.see(found?.page, at: Date().timeIntervalSince1970)
+        if let window {
+          self.chatBox.see(found)
+          // The second look right after the first, and off without waiting for the next step.
+          if self.chatBox.isUnsure && self.chatBox.isSamePage { self.look(pid, window) }
+          if self.chatBox.isGone && !self.toy.isHeld && self.place.isChat(at: Date().timeIntervalSince1970) { self.leave() }
+        }
         guard let found else { return }
         if let used = found.used { self.usage = (used, Date().timeIntervalSince1970) }
         if let used = found.isSpent ? 100 : found.used, let news = self.meter.read(used, at: Date().timeIntervalSince1970) {
@@ -703,6 +755,18 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if Feature.play.isOpen() {
       menu.addItem(withTitle: local("Color", "Farbe"), action: nil, keyEquivalent: "").submenu = colors
       menu.addItem(withTitle: standing(), action: nil, keyEquivalent: "")
+    }
+    if Feature.hours.isOpen() { menu.addItem(withTitle: hours.text, action: nil, keyEquivalent: "") }
+    if Feature.throwing.isOpen() {
+      let flights = NSMenu()
+      for one in Flight.allCases where one.comes.isOpen() {
+        let isOpen = one.needs <= progress.level
+        let row = add(flights, isOpen ? one.title : local("\(one.title) (from level \(one.needs))", "\(one.title) (ab Level \(one.needs))"), #selector(fly))
+        if !isOpen { row.action = nil }
+        row.representedObject = one.rawValue
+        row.state = one == toy.flight ? .on : .off
+      }
+      menu.addItem(withTitle: local("Flying", "Fliegen"), action: nil, keyEquivalent: "").submenu = flights
     }
     if Feature.gifts.isOpen() {
       let hat = add(menu, local("Wear hat and present", "Mütze und Geschenk tragen"), #selector(undress))
@@ -815,6 +879,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     view.costume = one
     UserDefaults.standard.set(view.costume.id, forKey: costumeKey)
   }
+  @objc private func fly(_ from: NSMenuItem) { UserDefaults.standard.set(from.representedObject, forKey: "flight") }
   @objc private func demo() {
     isHidden = false
     brain.pose(Mood.showing())

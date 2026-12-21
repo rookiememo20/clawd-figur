@@ -137,8 +137,8 @@ func leashTest() -> Int {
   check("und dann wie immer nach Hause", him.phase == .home && him.dy == 0)
   // Was nacheinander kommt, jedes an seinem Tag.
   let plan: [(Feature, String)] = [
-    (.play, "2026-12-21 17"), (.gifts, "2026-12-25 10"), (.throwing, "2026-12-27 17"), (.peek, "2026-12-28 17"), (.pet, "2027-01-03 17"),
-    (.crew, "2027-01-07 17"), (.music, "2027-01-12 17"), (.alone, "2027-01-17 18"), (.photo, "2027-01-20 17"),
+    (.play, "2026-12-21 17"), (.gifts, "2026-12-25 10"), (.outside, "2026-12-26 17"), (.throwing, "2026-12-27 17"), (.peek, "2026-12-28 17"), (.hours, "2026-12-31 17"), (.pet, "2027-01-03 17"),
+    (.crew, "2027-01-07 17"), (.music, "2027-01-12 17"), (.wings, "2027-01-14 17"), (.alone, "2027-01-17 18"), (.photo, "2027-01-20 17"), (.jet, "2027-01-23 17"),
   ]
   for zone in ["Europe/Berlin", "America/Los_Angeles", "Asia/Tokyo"].compactMap(TimeZone.init(identifier:)) {
     let day = DateFormatter()
@@ -158,12 +158,12 @@ func leashTest() -> Int {
     night.hide(at: before)
     check("\(one) noch nicht eine Minute vorher", night.hasCrown == (n > 0) && night.hasFlame == (n > 0) && night.level == (n > 0 ? all.level : 1)
       && night.hasGift == (n > 1) && night.hasPumpkin == (n > 1) && (night.season != nil) == (n > 1) && (night.accessory != nil) == (n > 1)
-      && night.pet == (n > 4 ? 2 : 0) && night.part == (n > 7 ? .night : .day))
+      && night.pet == (n > 6 ? 2 : 0) && night.part == (n > 10 ? .night : .day))
     let shown = Mood.showing(at: before)
-    check("\(one): Vorschau passt dazu", shown.contains(.study) == (n > 0) && shown.contains(.dance) == (n > 6) && shown.contains(.yoyo) == (n > 7) && shown.contains(.vacuum))
+    check("\(one): Vorschau passt dazu", shown.contains(.study) == (n > 0) && shown.contains(.snowman) == (n > 2) && shown.contains(.dance) == (n > 8) && shown.contains(.yoyo) == (n > 10) && shown.contains(.vacuum))
     check("\(one): Hinweis im Menü", Feature.ahead(at: before) != nil && Feature.ahead(at: before) != Feature.ahead(at: at))
   }
-  check("danach nichts mehr angekündigt", Feature.ahead(at: Feature.photo.opening()) == nil)
+  check("danach nichts mehr angekündigt", Feature.ahead(at: Feature.jet.opening()) == nil)
   check("Farben erst mit dem Spielen", Costume.paints.allSatisfy { !$0.isOpen(at: Feature.play.opening() - 1) && $0.isOpen(at: Feature.play.opening()) })
   // Heute: hochheben geht, der Rest noch nicht.
   var today = Toy()

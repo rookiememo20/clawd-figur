@@ -3,7 +3,7 @@ import Foundation
 /// What he learns one after another, by the person's own clock. Nothing has to
 /// be loaded for it.
 enum Feature: CaseIterable {
-  case play, gifts, throwing, peek, pet, crew, music, alone, photo
+  case play, gifts, outside, throwing, peek, hours, pet, crew, music, wings, alone, photo, jet
 
   /// Only a test sets it.
   static var clock: () -> Date = { Date() }
@@ -14,16 +14,21 @@ enum Feature: CaseIterable {
     case .play: return (2026, 12, 21, 17)
     // Presents, the seasons and their weather.
     case .gifts: return (2026, 12, 25, 10)
+    // The snowman and what he builds in the other seasons.
+    case .outside: return (2026, 12, 26, 17)
     // With the parachute and the tops of windows.
     case .throwing: return (2026, 12, 27, 17)
     case .peek: return (2026, 12, 28, 17)
+    case .hours: return (2026, 12, 31, 17)
     case .pet: return (2027, 1, 3, 17)
     // Small ones for Claude's helpers, and his looks for its tools.
     case .crew: return (2027, 1, 7, 17)
     case .music: return (2027, 1, 12, 17)
+    case .wings: return (2027, 1, 14, 17)
     // What he does in a long wait, and at night.
     case .alone: return (2027, 1, 17, 18)
     case .photo: return (2027, 1, 20, 17)
+    case .jet: return (2027, 1, 23, 17)
     }
   }
   func opening(_ zone: TimeZone = .current) -> Date {
@@ -50,9 +55,30 @@ extension Extras {
   }
 }
 
+/// How he comes down from high up, each from a day and a level on.
+enum Flight: Int, CaseIterable {
+  case chute = 5, wings = 15, jet = 20
+
+  var needs: Int { rawValue }
+  var title: String {
+    switch self {
+    case .chute: return local("Parachute", "Fallschirm")
+    case .wings: return local("Wings", "Flügel")
+    case .jet: return local("Jetpack", "Jetpack")
+    }
+  }
+  var comes: Feature { self == .chute ? .throwing : self == .wings ? .wings : .jet }
+  /// What the person chose, else the best he has by now; none, he just falls.
+  static func own(_ level: Int, chosen: Int?, at now: Date = Feature.clock()) -> Flight? {
+    let open = allCases.filter { $0.needs <= level && $0.comes.isOpen(at: now) }
+    return open.first { $0.rawValue == chosen } ?? open.last
+  }
+}
+
 extension Mood {
   private var comes: Feature? {
     switch self {
+    case .snowman, .garden, .beach, .leaves: return .outside
     case .study: return .play
     case .dance: return .music
     case .yoyo, .fish: return .alone
@@ -61,6 +87,35 @@ extension Mood {
   }
   /// The show in the menu, as far as he knows it by now.
   static func showing(at now: Date = Feature.clock()) -> [Mood] { show.filter { $0.comes?.isOpen(at: now) ?? true } }
+}
+
+/// How long Claude was in front of the person, in seconds. Only on this Mac.
+struct Hours: Equatable {
+  var chat = 0.0, code = 0.0
+  private var at: Double?
+
+  init() {}
+  init(from kept: UserDefaults) { (chat, code) = (max(0, kept.double(forKey: "chatSeconds")), max(0, kept.double(forKey: "codeSeconds"))) }
+  func keep(in kept: UserDefaults) {
+    kept.set(chat, forKey: "chatSeconds")
+    kept.set(code, forKey: "codeSeconds")
+  }
+
+  /// Again and again: where the person is now, or nil for elsewhere. What he says as a round number is reached.
+  mutating func pass(isCode: Bool?, at now: Double) -> String? {
+    defer { at = isCode == nil ? nil : now }
+    // A longer gap was sleep.
+    guard let isCode, let at, now > at, now - at < 3 else { return nil }
+    let before = Int((isCode ? code : chat) / 3600)
+    if isCode { code += now - at } else { chat += now - at }
+    let hours = Int((isCode ? code : chat) / 3600)
+    guard hours > before, [10, 25, 50].contains(hours) || hours % 100 == 0 else { return nil }
+    return isCode ? local("\(hours) hours in Code!", "Schon \(hours) Stunden in Code!") : local("\(hours) hours in chat!", "Schon \(hours) Stunden im Chat!")
+  }
+  var text: String {
+    func span(_ seconds: Double) -> String { seconds < 3600 ? "\(Int(seconds / 60)) min" : local("\(Int(seconds / 3600)) h", "\(Int(seconds / 3600)) Std.") }
+    return local("With Claude: \(span(chat)) in chat · \(span(code)) in Code", "Mit Claude: \(span(chat)) im Chat · \(span(code)) in Code")
+  }
 }
 
 /// What is kept between starts: tasks done, days in a row, the last present and

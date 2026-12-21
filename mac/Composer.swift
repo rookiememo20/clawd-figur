@@ -8,12 +8,29 @@ struct Composer {
   let field: CGRect
   var buttons: [Button] = []
   var right: CGFloat
+  /// The message boxes of chats opened beside this one.
+  var side: [CGRect] = []
 
   static func find(_ fields: [CGRect], _ buttons: [Button]) -> Composer? {
     // Lowest first, but one with a send button of its own goes before.
     let all = fields.filter { $0.width > 200 }.sorted { $0.maxY > $1.maxY }
       .map { Composer(around: $0, buttons) }
-    return all.first { $0.buttons.contains { Words.isSend($0.name) } } ?? all.first
+    let open = all.filter { $0.buttons.contains { Words.isSend($0.name) } }
+    var found = open.first ?? all.first
+    found?.side = open.dropFirst().map { CGRect(x: $0.field.minX - 10, y: $0.field.minY - 10, width: $0.right - $0.field.minX + 20, height: $0.field.height + 20) }
+    return found
+  }
+
+  /// The box itself, of all that is around its field from the inside out: the
+  /// first to reach past the buttons. Pictures and more lines make it taller.
+  func card(_ around: [CGRect]) -> CGRect? {
+    around.first { $0.maxX > right + 4 && $0.maxX < right + 40 && $0.contains(field) }
+  }
+
+  /// A mod's bar right over the box, exactly as wide. What scrolls by there is not.
+  static func isBar(_ one: CGRect, over card: CGRect) -> Bool {
+    abs(one.minX - card.minX) < 6 && abs(one.maxX - card.maxX) < 6
+      && one.maxY < card.minY + 2 && one.maxY > card.minY - 20 && one.height < 200
   }
 
   /// In the chat's own column, not in a sidebar or a panel beside it.

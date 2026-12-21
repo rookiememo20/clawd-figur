@@ -7,6 +7,8 @@ struct Brain {
   static let doneAfter = 1.5
   /// In a long answer he takes breaks, of this length each.
   static let boredAfter = 180.0, breakFor = 20.0
+  /// Left alone he goes and builds something, for so long, and again after a while.
+  static let outsideAfter = 25.0, outsideFor = 24.0, outsideEvery = 180.0
 
   private var base = Mood.idle
   private var lastWork = 0.0
@@ -35,6 +37,10 @@ struct Brain {
   var hasMusic = false { didSet { if oldValue && !hasMusic { hadMusic = true } } }
   private var hadMusic = false
   func isDancing(at now: Double) -> Bool { now < danceUntil }
+  /// What the season has him build; none, he stays as he is.
+  var outside: Mood?
+  private var restSince: Double
+  var isPosing: Bool { !poses.isEmpty }
 
   /// What the mod in the Code tab says he does: it knows better than a look.
   var told: Mood?
@@ -43,7 +49,7 @@ struct Brain {
   /// would say that nothing is going on.
   var canSee = true
 
-  init(now: Double) { quietSince = now }
+  init(now: Double) { (quietSince, restSince) = (now, now) }
 
   /// Where the mod tells of the session, it also counts and reacts.
   mutating func see(_ seen: Sight, at now: Double, isTold: Bool = false) {
@@ -106,9 +112,19 @@ struct Brain {
   mutating func dance(at now: Double) { danceUntil = isDancing(at: now) ? 0 : now + 180 }
 
   /// Touched he is awake.
-  mutating func wake(at now: Double) { quietSince = now }
+  mutating func wake(at now: Double) { (quietSince, restSince) = (now, now) }
 
   mutating func mood(at now: Double) -> Mood {
+    let one = plain(at: now)
+    guard one == .idle, !isPosing, let outside else {
+      restSince = now
+      return one
+    }
+    let rest = (now - restSince).truncatingRemainder(dividingBy: Brain.outsideEvery) - Brain.outsideAfter
+    return rest >= 0 && rest < Brain.outsideFor ? outside : one
+  }
+
+  private mutating func plain(at now: Double) -> Mood {
     if hadMusic { (hadMusic, quietSince) = (false, now) }
     if !poses.isEmpty {
       if poseUntil == nil { poseUntil = now + Brain.poseFor }
@@ -169,6 +185,27 @@ struct Place {
   func code(at now: Double) -> String? { now - seenAt < 3 ? code : nil }
 }
 
+/// Whether the chat in front shows its message box. With a file opened over
+/// the whole window the chat is hidden: then he has no place to stand on.
+struct ChatBox {
+  private var misses = 0
+  /// The chat that had its box when last seen.
+  private var home: String?, page: String?
+
+  /// A look that read nothing says nothing; a page that is no chat has no say.
+  mutating func see(_ sight: Sight?) {
+    guard let sight, let page = sight.page else { return }
+    self.page = page
+    guard Words.isChat(page), sight.corner == nil else { return (misses, home) = (0, page) }
+    misses += 1
+  }
+
+  /// It was here just now: no need to wait for a page still coming.
+  var isSamePage: Bool { page == home }
+  var isUnsure: Bool { misses > 0 && !isGone }
+  var isGone: Bool { misses >= (isSamePage ? 2 : 4) }
+}
+
 /// What one look at the Claude window found.
 struct Sight {
   var isWorking = false
@@ -186,6 +223,8 @@ struct Sight {
   /// Where the message box begins on the left, and what stands at the bottom of the window beside it.
   var boxLeft: CGFloat?
   var low: [CGRect] = []
+  /// The message boxes of chats beside it: he can land there.
+  var side: [CGRect] = []
 }
 
 enum Words {

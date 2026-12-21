@@ -51,7 +51,7 @@ struct Leash {
       return [toy.dx + Toy.width, toy.dx - Leash.width].first { x in
         toy.ledges.contains { abs($0.y - y) < 2 && $0.right < x + 8 && $0.left > x + 24 }
       }.map { CGPoint(x: $0, y: y) }
-    case .held, .fall: return nil
+    case .held, .fall, .homing: return nil
     }
   }
 

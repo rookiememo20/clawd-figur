@@ -17,6 +17,7 @@ struct Toy {
   static let thrown = 650.0, fastest = 2400.0, trailFor = 0.12
   /// So high over the ground the parachute opens, and how fast he comes down on it.
   static let chuteFrom = 260.0, chuteSpeed = 150.0
+  static let jetSpeed = 700.0, wingSpeed = 450.0
   /// On a window he sits for a while, his legs hanging over its edge.
   static let sitTicks = 40, hang = 12.0
   /// Leaping: how far past the border of a screen, how high, and how far before a hurdle.
@@ -25,7 +26,7 @@ struct Toy {
   static let body = (right: 14.0, left: 98.0)
   static let ball = 20.0, foot = CGPoint(x: 104, y: 10.5)
 
-  enum Phase { case home, held, fall, sit, dizzy, walk }
+  enum Phase { case home, held, fall, sit, dizzy, walk, homing }
   /// The ball goes to the person, and back as it is clicked.
   struct Game {
     enum Phase { case ready, out, lies, back, over }
@@ -72,6 +73,13 @@ struct Toy {
   /// Where his own way leads, over the border first.
   private var goal: Double { isAway ? walls?.edge ?? 0 : 0 }
   private(set) var hasChute = false
+  /// What he has to come down with.
+  var flight: Flight? = .chute
+  /// What of it is out right now.
+  var flying: Flight? {
+    let isLetGo = phase == .fall && target == nil && canThrow && flight == .wings
+    return phase == .homing || hasChute || isLetGo ? flight : nil
+  }
   private var hasBumped = false, hasSat = false
   private var sitUntil = 0
   /// Where he could land, as his window's owner sees them now.
@@ -121,7 +129,8 @@ struct Toy {
     }
     switch phase {
     case .held: return .held
-    case .fall: return hasChute ? .glide : .held
+    case .fall: return flying == nil ? .held : flying == .chute ? .glide : .soar
+    case .homing: return .soar
     case .sit: return .perch
     case .dizzy: return .dizzy
     case .walk: return .walk
@@ -357,6 +366,28 @@ struct Toy {
     pace = max(Toy.walk, abs(dx - goal) / 5)
   }
 
+  private mutating func headHome() {
+    // Home, wherever that is: no screen's border is in his way up there.
+    (phase, hasChute, isAway) = (.homing, false, false)
+  }
+
+  /// Straight to his place, in an arc from above, and gently down on it.
+  private mutating func flyHome(_ dt: Double) {
+    let x = -dx, y = min(120, abs(dx) / 3) - dy, far = (x * x + y * y).squareRoot()
+    if far < 4 { return settle() }
+    let fast = max(60, min(flight == .wings ? Toy.wingSpeed : Toy.jetSpeed, far * 2.5)), part = min(1, 6 * dt)
+    push += (x / far * fast - push) * part
+    speed += (-y / far * fast - speed) * part
+    dx += push * dt
+    dy -= speed * dt
+    // Carried on by the throw he bounces off the sides and the top, never off the ground.
+    guard let walls else { return }
+    if dx > 0 && dx > walls.left && push > 0 { (dx, push) = (walls.left, push * -0.6) }
+    if dx < 0 && dx < walls.right && push < 0 { (dx, push) = (walls.right, push * -0.6) }
+    if dy > 0 && dy > walls.up && speed < 0 { (dy, speed) = (walls.up, speed * -0.3) }
+    if dy < 0 && dy < walls.down && speed > 0 { (dy, speed) = (walls.down, 0) }
+  }
+
   /// One step through the air: off the edges of the screen, on a parachute from
   /// high up, and onto the first window top on his way.
   private mutating func fly(_ dt: Double) {
@@ -371,9 +402,15 @@ struct Toy {
       return
     }
     floor = ground(under: dx + Toy.width / 2)
-    if canThrow && !hasChute && speed > 240 && dy - floor > Toy.chuteFrom && abs(push) < Toy.thrown { hasChute = true }
+    let flies = canThrow && (flight == .wings || flight == .jet)
+    if flies && speed > 0 {
+      // Right before he comes down anywhere he turns for home. The faster he is, the earlier; a jetpack starts as the throw is over.
+      let near = flight == .jet && speed > 240 && abs(push) < Toy.thrown ? .infinity : 30 + speed * 0.2
+      if dy - floor < near || ledge(from: dy, to: dy - near) != nil { return headHome() }
+    }
+    if canThrow && flight != nil && !hasChute && speed > 240 && dy - floor > Toy.chuteFrom && abs(push) < Toy.thrown { hasChute = true }
     if hasChute {
-      speed = max(Toy.chuteSpeed, speed - 3600 * dt)
+      speed = max(Toy.chuteSpeed * (flight == .wings ? 2 : 1), speed - 3600 * dt)
       // He steers for home, gently.
       let aim = max(-70, min(70, goal - dx))
       push += (aim - push) * min(1, 2 * dt)
@@ -396,7 +433,7 @@ struct Toy {
       }
     }
     guard speed > 0 else { return }
-    if canThrow, !hasSat, let one = ledge(from: before, to: dy) {
+    if canThrow, !hasSat, !flies, let one = ledge(from: before, to: dy) {
       (phase, dy, push, speed) = (.sit, one.y - Toy.hang, 0, 0)
       (hasChute, hasSat) = (false, true)
       sitUntil = tick + Toy.sitTicks
@@ -453,6 +490,8 @@ struct Toy {
     if game != nil { return play(dt, room) }
     if phase == .fall {
       fly(dt)
+    } else if phase == .homing {
+      flyHome(dt)
     } else if phase == .walk {
       let (stop, next) = stage(), far = stop - dx
       dx = abs(far) <= pace * dt ? stop : dx + (far < 0 ? -pace : pace) * dt

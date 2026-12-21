@@ -143,6 +143,7 @@ extension Scene {
         rect(1 + lick, 18, 1, 1, yellow),
       ]
     }
+    if mood == .beach { out += [rect(1, 11, 16, 1, dark), rect(2, 12, 6, 3, dark), rect(10, 12, 6, 3, dark), rect(3, 12, 2, 1, 0x6f7c96), rect(11, 12, 2, 1, 0x6f7c96)] }
     if mood == .levelup { out += written("LV\(extras.level)", yellow) }
     if extras.minutes > 0 && (mood == .study || mood == .work) { out += written(String(extras.minutes), white) }
     return out
@@ -150,9 +151,9 @@ extension Scene {
 
   /// The season around him, drawn behind him.
   static func weather(_ mood: Mood, _ tick: Int, _ season: Season?) -> [Block] {
-    guard let season, mood == .idle || mood == .asleep else { return [] }
+    guard let season, mood == .idle || mood == .asleep || Mood.outside.contains(mood) else { return [] }
     if season == .summer {
-      guard mood == .idle else { return [] }
+      guard mood != .asleep else { return [] }
       return [rect(22, 1, 4, 4, yellow)]
         + (tick / 4 % 2 == 0
           ? [rect(23, 0, 2, 6, yellow), rect(21, 2, 6, 2, yellow)]

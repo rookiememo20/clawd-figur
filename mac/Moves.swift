@@ -56,6 +56,83 @@ extension Scene {
     }
   }
 
+  /// Beating at his sides, wherever this pose has them.
+  static func wings(_ him: [Block], _ tick: Int) -> [Block] {
+    guard let body = him.first(where: { $0.color == skin && $0.w >= 14 && $0.h >= 8 }) else { return [] }
+    // Each row: how far from the top of his body, from his side, and how wide.
+    let up = [(-3, 4, 2), (-2, 2, 4), (-1, 1, 5), (0, 0, 6), (1, 0, 5), (2, 0, 4), (3, 0, 2)]
+    let down = [(1, 0, 3), (2, 0, 5), (3, 0, 6), (4, 0, 6), (5, 1, 5), (6, 2, 4), (7, 4, 2)]
+    return (tick / 2 % 2 == 0 ? up : down).flatMap { y, from, w -> [Block] in
+      let left = body.x - from - w, right = body.x + body.w + from, y = body.y + y
+      // Blue enough to be seen on a light page as well.
+      return [rect(left, y, w, 1, 0xa9cbf5), rect(right, y, w, 1, 0xa9cbf5), rect(left + 1, y, w - 2, 1, 0xe4f0ff), rect(right + 1, y, w - 2, 1, 0xe4f0ff)]
+    }
+  }
+
+  /// Two tanks at his sides, and the fire under them.
+  static func jetpack(_ him: [Block], _ tick: Int) -> [Block] {
+    guard let body = him.first(where: { $0.color == skin && $0.w >= 14 && $0.h >= 8 }) else { return [] }
+    // No longer than his own canvas goes down.
+    let long = [3, 4, 3, 2][tick % 4]
+    return [body.x - 4, body.x + body.w].flatMap { x in
+      [
+        rect(x, body.y - 1, 4, 9, grey), rect(x, body.y - 1, 1, 9, slate), rect(x, body.y - 2, 4, 1, red), rect(x + 1, body.y - 3, 2, 1, red),
+        rect(x + 1, body.y + 8, 2, 1, slate), rect(x, body.y + 9, 4, long - 1, orange), rect(x + 1, body.y + 9, 2, long, yellow),
+      ]
+    }
+  }
+
+  /// He begins at tick `built`; before that, and in the still picture, it is done.
+  static let built = 40
+  /// What he builds beside him: a snowman, a flower, a sand castle, a heap of leaves.
+  static func outside(_ mood: Mood, _ tick: Int) -> [Block] {
+    let t = tick % 160, isDone = t < built, way = isDone ? 120 : t - built, tap = way / 3 % 2
+    let him = isDone
+      ? (legs + [body] + armsHigh + happy).moved(-5, mood == .beach ? 0 : -[0, 1, 2, 1][t % 4])
+      : (legs + [body, rect(4, 13, 3, 3), rect(21, 12 + tap, 3, 3)] + eyes(12, 2, 3).moved(1, 0)).moved(-5, 0)
+    /// Grows from the ground up to `h` within 20 ticks, all sizes around its middle.
+    func grown(_ from: Int, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ color: Int) -> [Block] {
+      guard way >= from else { return [] }
+      let part = min(20, way - from + 5), wide = max(1, w * part / 20), high = max(1, h * part / 20)
+      return [rect(x + (w - wide) / 2, y + h - high, wide, high, color)]
+    }
+    func shown(_ from: Int, _ blocks: [Block]) -> [Block] { way >= from ? blocks : [] }
+    switch mood {
+    case .snowman:
+      // Not `dark`, or a costume takes them for his own eyes.
+      let snow = 0xe4eefb, shade = 0xb9d2ee, coal = 0x2b2622
+      return him + grown(0, 18, 16, 10, 6, snow) + grown(30, 19, 11, 8, 5, snow) + grown(60, 20, 7, 6, 4, snow)
+        + shown(20, [rect(18, 21, 10, 1, shade), rect(27, 17, 1, 4, shade)]) + shown(50, [rect(19, 15, 8, 1, shade), rect(26, 12, 1, 3, shade)])
+        + shown(80, [rect(20, 10, 6, 1, red), rect(24, 11, 2, 3, red)])
+        + shown(88, [rect(21, 8, 1, 1, coal), rect(24, 8, 1, 1, coal), rect(22, 13, 1, 1, coal), rect(22, 17, 1, 1, coal), rect(22, 19, 1, 1, coal)])
+        + shown(96, [rect(22, 9, 3, 1, orange)]) + shown(106, [rect(19, 6, 8, 1, slate), rect(20, 3, 6, 3, slate), rect(20, 5, 6, 1, red)])
+    case .garden:
+      let high = min(10, way / 8)
+      let can = way >= 95 ? [] : [
+        rect(17, 9 + tap, 4, 4, blue), rect(18, 8 + tap, 2, 1, navy), rect(21, 9 + tap, 2, 1, blue),
+        rect(23, 11 + way % 4 * 2, 1, 1, blue), rect(22, 12 + (way + 2) % 4 * 2, 1, 1, blue),
+      ]
+      return him + [rect(19, 20, 9, 2, 0x7a4a2b), rect(20, 19, 7, 1, 0x7a4a2b)] + (high > 0 ? [rect(23, 19 - high, 1, high, green)] : [])
+        + shown(45, [rect(24, 16, 3, 1, green), rect(25, 15, 2, 1, green)]) + shown(65, [rect(20, 14, 3, 1, green), rect(20, 13, 2, 1, green)])
+        + shown(85, [rect(22, 7, 3, 3, pink)])
+        + shown(105, [rect(22, 5, 3, 7, pink), rect(20, 7, 7, 3, pink), rect(21, 6, 5, 5, pink), rect(22, 7, 3, 3, yellow)]) + can
+    case .beach:
+      let sand = 0xedc97c, shade = 0xc99a4e
+      return [rect(-3, 21, 31, 1, sand)] + him + grown(0, 18, 17, 10, 4, sand) + grown(30, 18, 13, 3, 4, sand) + grown(45, 25, 13, 3, 4, sand)
+        + grown(60, 21, 12, 4, 5, sand)
+        + shown(80, [18, 20, 25, 27].map { rect($0, 12, 1, 1, sand) } + [21, 24].map { rect($0, 11, 1, 1, sand) })
+        + shown(90, [rect(22, 18, 2, 3, shade), rect(19, 14, 1, 2, shade), rect(26, 14, 1, 2, shade), rect(18, 17, 10, 1, shade)])
+        + shown(106, [rect(22, 7, 1, 5, wood), rect(23, 7, 3, 2, red)])
+        + (isDone ? [] : [rect(17, 13 + tap, 1, 5, wood), rect(16, 17 + tap, 3, 3, red)])
+    default:
+      let colors = [orange, 0xc4553d, 0xb5833a], high = min(7, way / 15)
+      let heap = (0..<high).flatMap { r in (0..<(10 - r)).map { rect(18 + r / 2 + $0, 21 - r, 1, 1, colors[($0 * 5 + r * 7) / 2 % 3]) } }
+      let rake = isDone ? [] : [rect(17, 11 + tap, 1, 9, wood), rect(16, 20, 4, 1, slate), rect(16, 21, 1, 1, slate), rect(19, 21, 1, 1, slate)]
+      let flung = isDone ? (0..<5).map { rect(18 + $0 * 2, 11 - (t + $0 * 3) % 8, 2, 1, colors[$0 % 3]) } : []
+      return him + heap + rake + flung
+    }
+  }
+
   static func moving(_ mood: Mood, _ tick: Int, _ beat: Int, _ isLeft: Bool) -> [Block] {
     let open = eyes(12, 2, 3)
     switch mood {
@@ -78,6 +155,10 @@ extension Scene {
       // Both hands at the lines, his legs swing behind.
       let sway = [0, 0, 1, 1, 0, 0, -1, -1][tick / 2 % 8]
       return legs.map { rect($0.x + sway, 18, 2, 3) } + [body] + armsHigh + happy
+    case .soar:
+      // Arms out, his legs together behind him.
+      let bob = tick / 3 % 2
+      return [8, 10, 16, 18].map { rect($0, 18, 2, 3 + bob) } + [body] + arms.moved(0, -2) + happy
     case .perch:
       // Sits with his legs over the edge and swings them in turn.
       let swing = tick / 3 % 2

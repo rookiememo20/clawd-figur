@@ -152,6 +152,80 @@ func toyTest() -> Int {
   check("weich gelandet", toy.phase == .walk && !toy.hasChute)
   check("und kommt heim vom Fallschirm", home(&toy))
 
+  // Die Zeit mit Claude.
+  var hours = Hours(), said: [String] = []
+  for n in 0...1000 { if let one = hours.pass(isCode: n < 500 ? true : n < 700 ? nil : false, at: Double(n)) { said.append(one) } }
+  check("zählt Chat und Code getrennt, sonst nichts", hours.code == 499 && hours.chat == 300 && said.isEmpty)
+  _ = hours.pass(isCode: false, at: 9000)
+  check("im Schlaf nicht", hours.chat == 300)
+  hours.code = 300 * 3600 - 2
+  _ = hours.pass(isCode: true, at: 9001)
+  check("sagt die 300 genau einmal", [9002.0, 9003, 9004].compactMap { hours.pass(isCode: true, at: $0) }.count == 1)
+  hours.chat = 11 * 3600 - 2
+  _ = hours.pass(isCode: false, at: 9005)
+  check("die 11 nicht", hours.pass(isCode: false, at: 9006) == nil && hours.text.contains("11 ") && hours.text.contains("300 "))
+  let shelf = UserDefaults(suiteName: "clawd-hours-\(getpid())")!
+  hours.keep(in: shelf)
+  let again = Hours(from: shelf)
+  check("Stunden gespeichert und wieder da", again.chat == hours.chat && again.code == hours.code)
+  shelf.removePersistentDomain(forName: "clawd-hours-\(getpid())")
+
+  // What he has by his level.
+  check("Fluggerät nach Level", [4, 5, 14, 15, 19, 20].map { Flight.own($0, chosen: nil) } == [nil, .chute, .chute, .wings, .wings, .jet] && Flight.own(30, chosen: 5) == .chute && Flight.own(9, chosen: 20) == .chute)
+  check("Flügel und Jetpack erst an ihrem Tag", [Feature.throwing, .wings, .jet].map { Flight.own(30, chosen: nil, at: $0.opening() - 1) } == [nil, .chute, .wings]
+    && Flight.own(30, chosen: 20, at: Feature.jet.opening()) == .jet)
+  func high(_ flight: Flight?, _ ledges: [Toy.Ledge] = []) -> Toy {
+    var toy = lifted(to: CGPoint(x: 456, y: 735))
+    (toy.flight, toy.ledges) = (flight, ledges)
+    toy.release(him, .idle, isStill: false)
+    return toy
+  }
+  toy = high(nil)
+  ran(&toy, 0.8)
+  check("ohne Fallschirm fällt er", !toy.hasChute && toy.pose(over: .idle) == .held && home(&toy))
+  // On wings and with a jetpack he bounces off the sides, but never off the ground, wherever he is thrown.
+  for flight in [Flight.wings, .jet] {
+    for (x, y) in [(900.0, 700.0), (-900, 700), (2000, 100), (-2000, 100), (300, -2000), (0, 2300), (0, 0), (-1400, 100)] {
+      for from in [CGPoint(x: 456, y: 435), CGPoint(x: 456, y: 75), CGPoint(x: 1200, y: 600), CGPoint(x: -200, y: 300)] {
+        toy = thrownBy(x, y, from: from)
+        (toy.flight, toy.ledges) = (flight, [Toy.Ledge(left: 700, right: 200, y: 200)])
+        var ways = Set<Toy.Phase>(), isFree = true, isOut = false, isBack = false
+        for i in 0..<900 where toy.phase != .home {
+          let old = (x: toy.dx, y: toy.dy)
+          toy.move(Toy.frame, room: 600)
+          if i % 5 == 0 { toy.beatOn() }
+          ways.insert(toy.phase)
+          isOut = isOut || (toy.flying == flight && toy.pose(over: .idle) == .soar)
+          // Falling, he is over the ground, or on his way up from under it.
+          if toy.phase == .fall { isFree = isFree && (toy.dy > toy.floor || toy.dy > old.y) }
+          isBack = isBack || (toy.phase == .fall && (toy.dx - old.x) * x < -10 * abs(x))
+          isFree = isFree && toy.dx <= wide.left && toy.dx >= wide.right && toy.dy <= wide.up && toy.dy >= wide.down
+        }
+        if abs(x) == 2000 && from == CGPoint(x: 456, y: 435) { check("\(flight.title): prallt an der Seite ab (\(x))", isBack) }
+        check("\(flight.title): prallt nie unten ab (\(x), \(y) aus \(from.x), \(from.y))", isOut && isFree && ways.isSubset(of: [.fall, .homing, .home]) && toy.flying == nil && toy.dx == 0 && toy.dy == 0)
+      }
+    }
+  }
+  toy = high(.jet)
+  ran(&toy, 1)
+  toy.press(CGPoint(x: toy.dx + 50, y: toy.dy + 20), .idle)
+  toy.drag(CGPoint(x: toy.dx + 90, y: toy.dy + 60), wide)
+  check("aus dem Flug gefangen", toy.isHeld && toy.flying == nil)
+
+  // What he builds as nobody needs him.
+  var idler = Brain(now: 0)
+  check("ohne Jahreszeit baut er nichts", idler.mood(at: 30) == .idle)
+  idler.outside = .snowman
+  idler.wake(at: 100)
+  check("nach einer Weile ein Schneemann", idler.mood(at: 124) == .idle && idler.mood(at: 126) == .snowman && idler.mood(at: 148) == .snowman && idler.mood(at: 150) == .idle)
+  idler.see(Sight(isWorking: true, page: "/chat/a"), at: 160)
+  check("Arbeit geht vor", idler.mood(at: 187) == .work)
+  idler.told = .idle
+  idler.wake(at: 200)
+  check("auch im Code-Tab", idler.mood(at: 230) == .snowman)
+  idler.told = .wave
+  check("eine Frage unterbricht das Bauen", idler.mood(at: 231) == .wave)
+
   func dropped(_ ledges: [Toy.Ledge]) -> Toy {
     var toy = lifted(to: CGPoint(x: 456, y: 635))
     toy.ledges = ledges
@@ -175,6 +249,18 @@ func toyTest() -> Int {
   ran(&toy, 4)
   check("daneben landet er nicht", toy.phase != .sit)
   check("und kommt auch so heim", home(&toy))
+  // The box of the chat beside his, once level with him and once under a mod's bar.
+  for down in [-82.0, -160] {
+    toy = Toy()
+    toy.boxLeft = 450
+    toy.press(CGPoint(x: 56, y: 35), .idle)
+    toy.drag(CGPoint(x: -344, y: 300), Toy.Limits(left: 700, right: -645, up: 700, down: down))
+    toy.ledges = [Toy.Ledge(left: -85, right: -651, y: down + 82)]
+    toy.release(CGPoint(x: -344, y: 300), .idle, isStill: false)
+    ran(&toy, 4)
+    check("landet auf dem Chat daneben, Boden \(Int(down))", toy.phase == .sit && toy.dy == down + 70)
+    check("und kommt von dort heim", home(&toy))
+  }
   toy = dropped([sill])
   ran(&toy, 4)
   toy.press(CGPoint(x: toy.dx + 56, y: toy.dy + 35), .idle)

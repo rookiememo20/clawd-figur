@@ -25,7 +25,7 @@ final class FigureView: NSView {
   var score: Int?
   /// The battery, and how many pixels over the ground he holds it.
   var battery: (used: Int, over: Int)?
-  var hasChute = false
+  var flying: Flight?
   /// One of his pixels in points.
   var pixel: CGFloat = 4
   override var isFlipped: Bool { true }
@@ -56,7 +56,9 @@ final class FigureView: NSView {
     // Worn out he has a small battery of his own, which gives way.
     let him = Scene.blocks(mood, tick, beat: beat, isLeft: isLeft)
       .filter { mood != .spent || battery == nil || $0.y + $0.h > 7 }
-    if hasChute { paint(Scene.chute(tick), pixel, at: origin) }
+    if flying == .chute { paint(Scene.chute(tick), pixel, at: origin) }
+    if flying == .jet { paint(Scene.jetpack(him, tick), pixel, at: origin) }
+    if flying == .wings { paint(Scene.wings(him, tick), pixel, at: origin) }
     // Costumes are drawn on a grid twice as fine as the scene.
     paint(costume.dress(him, tick), pixel / 2, at: origin)
     // As he dances he wears them anyway; they would hide his arms held up.
@@ -217,7 +219,7 @@ func snapshotExtras(to path: String) {
     case 20: one.hasCookie = true
     case 21: (one.mood, one.score) = (.kick, 12)
     case 22: (one.mood, one.beat, one.tick) = (.eat, 3, 3)
-    default: (one.mood, one.hasChute) = (.glide, true)
+    default: (one.mood, one.flying) = (.glide, .chute)
     }
     one.extras = extras
     sheet.addSubview(one)
