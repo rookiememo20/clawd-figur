@@ -43,7 +43,7 @@ import {
 import { dayLearned, dayOpened, daysAhead, isOpen, knows } from './opens'
 import type { Feature } from './opens'
 import { COLUMNS, ROWS, YARD } from './scene'
-import { batteryOf, freshAt, levelAt, usageText } from './usage'
+import { batteryOf, freshAt, hoursOf, levelAt, usageText } from './usage'
 
 // The widget an earlier version sat in, out of sight in the desktop app.
 const OLD_PANE = 'knolle'
@@ -454,6 +454,8 @@ const tell = async ($: EngineInterface): Promise<void> => {
     words: await read($, bubble),
     helpers: (await read($, helpers)).map(({ slot, mood }) => ({ slot, mood })),
     used: batteryOf(limits, now)?.used,
+    limit: batteryOf(limits, now)?.label,
+    hours: hoursOf(limits, now),
     tasks: kept.tasks,
     look: { season, part, pet, hasPumpkin },
     word,

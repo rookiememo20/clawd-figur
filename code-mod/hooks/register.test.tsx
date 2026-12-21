@@ -4,7 +4,7 @@ import { ACCESSORIES, dayOf, giftOf, isHalloween, levelOf, minutesOf, nextGift, 
 import { dayLearned, dayOpened, daysAhead, isOpen, knows } from './opens'
 import { isPlayer, playing } from './music'
 import { adorn } from './scene'
-import { batteryOf, freshAt, levelAt, usageText } from './usage'
+import { batteryOf, freshAt, hoursOf, levelAt, usageText } from './usage'
 import { expect, mock, test } from 'claude-code/testing'
 
 const BESIDE = {
@@ -227,12 +227,12 @@ test('the figure has him: he is not drawn here, and it is told what he does', as
   const { mood, state, states, pass } = await figure($, on)
   expect(await mood()).toBeUndefined()
   expect(state().path).toBe('/Users/x/.claude/clawd-figur/code/local_15a633d5-ddbb-405a-92ec-1fe9a7531f75.json')
-  expect([state().isHis, state().mood, state().used, state().isAsking]).toEqual([true, 'idle', 23, false])
+  expect([state().isHis, state().mood, state().used, state().limit, state().isAsking]).toEqual([true, 'idle', 23, '5H', false])
   await $.session.state({ status: 'busy' })
   expect([state().mood, state().isBusy]).toEqual(['work', true])
   await $.tool.call({ tool: 'Bash', command: 'false' })
   expect(state().mood).toBe('shock')
-  expect(Object.keys(state()).sort()).toEqual(['at', 'helpers', 'isAsking', 'isBusy', 'isGone', 'isHis', 'look', 'mood', 'path', 'tasks', 'used', 'words'])
+  expect(Object.keys(state()).sort()).toEqual(['at', 'helpers', 'isAsking', 'isBusy', 'isGone', 'isHis', 'limit', 'look', 'mood', 'path', 'tasks', 'used', 'words'])
   await pass(4_000)
   const many = states().length
   await pass(10_000)
@@ -1424,6 +1424,11 @@ for (const [name, old] of [['without', OLD], ['with a broken', { ...OLD, games: 
 
 const FIVE = { kind: 'five_hour', percentUsed: 71, resetsAt: new Date(3 * 3_600_000).toISOString() }
 const WEEK = { kind: 'seven_day', percentUsed: 25, resetsAt: new Date(4 * 86_400_000).toISOString() }
+
+test('the chat gets the five hours until they begin anew', () => {
+  expect(hoursOf([WEEK, FIVE], 0)).toEqual({ used: 71, ends: 3 * 3_600_000 })
+  expect([hoursOf([WEEK], 0), hoursOf([FIVE], 3 * 3_600_000), hoursOf([{ ...FIVE, resetsAt: undefined }], 0)]).toEqual([undefined, undefined, undefined])
+})
 
 test('the battery takes the limit the plan has', () => {
   expect(batteryOf([], 0)).toBeNull()

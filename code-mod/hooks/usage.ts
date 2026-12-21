@@ -33,6 +33,17 @@ export const batteryOf = (
   return hours ?? week ?? (limits[0] === undefined ? null : (of(limits[0].kind) ?? null))
 }
 
+/** The five hours alone, until they begin anew: the chat may name only the week. */
+export const hoursOf = (
+  limits: readonly SessionRateLimit[],
+  now: number,
+): { used: number; ends: number } | undefined => {
+  const one = limits.find(limit => limit.kind === 'five_hour')
+  const ends = Date.parse(one?.resetsAt ?? '')
+
+  return one !== undefined && ends > now ? { used: usedOf(one, now), ends } : undefined
+}
+
 const HIGH = 80
 
 /** 0 with room left, 1 as the limit is almost used up, 2 as it is gone; nothing without figures. */
