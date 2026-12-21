@@ -893,7 +893,7 @@ globalThis.clawdCostumes = (() => {
   }
 
   // Costumes that come one after another: year, month from 0, day and hour,
-  // each by the person's own clock. Nothing has to be loaded for them.
+  // by the person's own clock or the German one, whichever is there first. Nothing has to be loaded for them.
   const OPENS = {
     boxer: [2026, 11, 22, 17],
     weihnachten: [2026, 11, 24, 9],
@@ -902,7 +902,11 @@ globalThis.clawdCostumes = (() => {
     astronaut: [2027, 0, 5, 17],
     detektiv: [2027, 0, 9, 17],
   }
-  const opening = name => (OPENS[name] === undefined ? undefined : new Date(...OPENS[name]))
+  const opening = name => {
+    if (OPENS[name] === undefined) return undefined
+    const [year, month, day, hour] = OPENS[name]
+    return new Date(Math.min(new Date(year, month, day, hour), Date.UTC(year, month, day, hour - 1)))
+  }
   const isOpen = (name, now = Date.now()) => now >= (opening(name)?.getTime() ?? 0)
 
   return { dress, COSTUMES, opening, isOpen }

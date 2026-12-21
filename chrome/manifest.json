@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pixel figure for claude.ai",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "description": "A small pixel figure on the message box of claude.ai. Unofficial fan project, not by Anthropic.",
   "permissions": ["storage"],
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
