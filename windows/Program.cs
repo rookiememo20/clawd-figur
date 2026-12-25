@@ -54,13 +54,29 @@ sealed class Figure : Pane
     const string OwnKey = @"Software\Clawd-Figur", CostumeName = "Kostuem";
     public const string AfterUpdate = "--nach-update";
     const int Pixel = 4;
-    /// <summary>His window in his pixels: high enough for a battery over a hat.</summary>
-    const int Wide = 58, High = 37;
+    /// <summary>His window in his pixels: high enough for a battery over a hat, and wide enough for what he says, however small he is.</summary>
+    const int High = 37;
+    int Wide { get { return (int)Math.Ceiling(75 / Math.Min(1, zoom)); } }
+    static readonly Tuple<double, string>[] Zooms = { Tuple.Create(0.75, Local.Of("Small", "Klein")), Tuple.Create(1.0, Local.Of("Normal", "Normal")), Tuple.Create(1.5, Local.Of("Large", "Groß")) };
+    /// <summary>What a new person is told, one after the other.</summary>
+    static readonly string[] Tour =
+    {
+        Local.Of("Hi, I am Clawd!", "Hallo, ich bin Clawd!"), Local.Of("Hold me down: my menu", "Halt mich gedrückt: mein Menü"),
+        Local.Of("Right-click: costumes and more", "Rechtsklick: Kostüme und mehr"), Local.Of("Drag me up and let go", "Zieh mich hoch und lass los"),
+    };
     const double UsageFor = 1800, SayFor = 3.5;
+    /// <summary>The same for the side of the screen, with room for how an answer begins.</summary>
+    const int GuestWide = 80, GuestHigh = 48;
 
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 150 };
     /// <summary>The quick clock: follows the pointer, and runs only while he shows.</summary>
     readonly System.Windows.Forms.Timer quick = new System.Windows.Forms.Timer { Interval = 15 };
+    /// <summary>Held down that long he opens his menu of what helps.</summary>
+    readonly System.Windows.Forms.Timer hold = new System.Windows.Forms.Timer { Interval = 500 };
+    readonly ContextMenuStrip held = new ContextMenuStrip();
+    /// <summary>How large he is.</summary>
+    double zoom = Zooms.Select(one => one.Item1).FirstOrDefault(one => Stored("zoom") == one.ToString(CultureInfo.InvariantCulture));
+    List<string> tour = new List<string>();
     readonly NotifyIcon tray = new NotifyIcon();
     readonly Hand hand = new Hand(), guestHand = new Hand();
     readonly Pane yard, ball, guest, lead;
@@ -125,8 +141,33 @@ sealed class Figure : Pane
     int? usage;
     string limit = "";
     /// <summary>The five hours as the Code tab knows them, looked up now and then.</summary>
-    int? fiveHours;
+    Told fiveHours;
     double fiveHoursAt = -10;
+    Told week;
+    Share share = Share.From(Stored("weekShare"));
+    readonly Sessions sessions = new Sessions();
+    readonly Long longs = new Long();
+    /// <summary>The titles of the Code tab's sessions as they were in front.</summary>
+    readonly Dictionary<string, string> names = Bookmark.From(Stored("chatNames")).GroupBy(one => one.Link).ToDictionary(one => one.Key, one => one.Last().Name);
+    double statusAt = -Status.Again;
+    int failed;
+    bool isQuizzing;
+    /// <summary>What is switched off, and what stands at the top of the menu.</summary>
+    List<Kit> off = Kits.From(Stored("helpOff")) ?? new List<Kit>(), top = Kits.From(Stored("helpTop")) ?? Kits.First.ToList();
+    /// <summary>What he holds out, and until when; and the session in front while it is at work.</summary>
+    string sheet, wasBusy;
+    double sheetUntil;
+    /// <summary>Whether his battery shows the week and not the five hours.</summary>
+    bool isWeek = Stored("isWeek") == "1";
+    /// <summary>The five hours he has warned of, and whether he has said how long this answer may take.</summary>
+    double warnedFor;
+    bool hasGuessed;
+    /// <summary>News kept back while the person studies.</summary>
+    readonly List<News> missed = new List<News>();
+    /// <summary>What to do with a marked text, and the window it was marked in.</summary>
+    readonly ContextMenuStrip asking = new ContextMenuStrip();
+    IntPtr askedIn;
+    bool isKeyOff = Stored("isKeyOff") == "1";
     double usageAt;
     /// <summary>His place: the bottom right corner of him at the message box, in screen pixels.</summary>
     Point home;
@@ -161,6 +202,10 @@ sealed class Figure : Pane
         costume = Wearable(Costume.Named(Stored(CostumeName)));
         double.TryParse(Stored("focusEnds"), NumberStyles.Float, CultureInfo.InvariantCulture, out focusEnds);
 
+        if (zoom == 0) zoom = 1;
+        // Who has him already is told only what is new.
+        if (Stored("hasTour") != "1") tour = (Stored("tasks") ?? "0") == "0" ? Tour.ToList() : new List<string> { Tour[1] };
+
         tray.Icon = DrawIcon();
         tray.Text = "Clawd-Figur";
         tray.ContextMenuStrip = new ContextMenuStrip();
@@ -170,12 +215,19 @@ sealed class Figure : Pane
         {
             if (e.CloseReason == ToolStripDropDownCloseReason.Keyboard || e.CloseReason == ToolStripDropDownCloseReason.ItemClicked) ToFront();
         };
+        held.Closed += (s, e) =>
+        {
+            if (e.CloseReason == ToolStripDropDownCloseReason.Keyboard || e.CloseReason == ToolStripDropDownCloseReason.ItemClicked) ToFront();
+        };
+        hold.Tick += (s, e) => OpenHeld();
         tray.Visible = true;
+        // Closed without a choice, the person goes on where the text is.
+        asking.Closed += (s, e) => { if (e.CloseReason != ToolStripDropDownCloseReason.ItemClicked) Native.SetForegroundWindow(askedIn); };
 
         hand.MouseDown += (s, e) => Press(e.Button);
         hand.MouseMove += (s, e) => Drag();
         hand.MouseUp += (s, e) => { if (e.Button == MouseButtons.Left) LetGo(); else if (e.Button == MouseButtons.Right) OpenMenu(); };
-        guestHand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) ToClaude(); };
+        guestHand.MouseDown += (s, e) => { if (e.Button != MouseButtons.Left) return; var last = peek.What == News.Fresh && IsOn(Kit.Resume) ? LastChat : null; ToClaude(); if (last != null) Visit(last.Link); };
         slide.Tick += (s, e) => SlideIn();
         timer.Tick += (s, e) => Step();
         timer.Start();
@@ -203,9 +255,12 @@ sealed class Figure : Pane
     void Step()
     {
         tick++;
+        if (tick == 1 && !isKeyOff) Native.TakeKey(Handle, true);
         Ring();
         Offer();
         Count();
+        Inquire();
+        if (tick % 33 == 2) Watch();
         // Let go of, though nobody told him so.
         if (toy.IsGrabbed && !Native.IsPressed()) LetGo();
         toy.CanPlay = Feature.Play.IsOpen;
@@ -220,14 +275,25 @@ sealed class Figure : Pane
         }
         if (!toy.IsHeld)
         {
-            if (isBeside || isStaying) Behind(); else peek.Front();
+            if (isBeside || isStaying) Behind();
+            else
+            {
+                peek.Front();
+                if (tick % 7 == 5) Skim();
+            }
         }
 
         if (toy.IsOut) toy.Ledges = Ledges();
         toy.BeatOn();
         hop = Math.Max(0, hop - 1);
         if (told != null) Listen();
-        brain.IsStudying = focusEnds > Clock;
+        if (told != null && told.IsFresh(Clock))
+        {
+            if (!told.IsBusy && wasBusy != null && wasBusy == toldOf) Serve(Result.BestOf(told));
+            wasBusy = told.IsBusy ? toldOf : null;
+        }
+        if (tick % 7 == 4) Follow();
+        brain.IsStudying = IsStudying;
         brain.Told = told != null && told.IsFresh(Clock) ? told.Mood : (Mood?)null;
         brain.Outside = extras.Season == null || !Feature.Outside.IsOpen ? (Mood?)null : Scene.Outside[(int)extras.Season.Value];
         var next = brain.MoodAt(Now);
@@ -235,13 +301,15 @@ sealed class Figure : Pane
         mood = next;
         // Minimized, Claude shows nothing: he rather waits than works for ever.
         if (isStaying && brain.Told == null && !Native.IsOpen(lastClaude) && (mood == Mood.Work || mood == Mood.Wave || mood == Mood.Vacuum)) mood = Mood.Idle;
-        if (brain.Done > counted) Reward();
+        if (brain.Done > counted) { Reward(); Serve(null); }
         if (tick % 7 == 3) Hear();
         if (tick % 7 == 1) DressUp();
+        if (tick % 7 == 2) Foretell();
+        Guide();
         ShowAll();
         Point();
         // Claude can be set to stay on top as well; the last one to ask wins.
-        if (tick % 4 == 0 && !tray.ContextMenuStrip.Visible)
+        if (tick % 4 == 0 && !IsMenuUp)
             foreach (var one in new Form[] { lead, this, yard, crew, ball, hand })
                 if (one.Visible) Native.KeepOnTop(one.Handle);
     }
@@ -251,7 +319,7 @@ sealed class Figure : Pane
     {
         var isThere = !isOff && sight != null && sight.Page != null && ClaudeInFront() != IntPtr.Zero && Native.IdleSeconds() < 300;
         var words = hours.Pass(isThere ? Words.IsCode(sight.Page) : (bool?)null, Now);
-        if (words != null && Feature.Hours.IsOpen) Speak(words);
+        if (words != null && Feature.Hours.IsOpen && !IsStudying) Speak(words);
         if (tick % 420 == 0 || words != null) hours.Keep(Store);
     }
 
@@ -296,9 +364,9 @@ sealed class Figure : Pane
             toy.BoxLeft = Math.Max(0, (home.X - box.Left - boxLeft) / Unit - Toy.Width);
             return true;
         }
-        // He stands on the message box he sees, or nowhere. One look that
-        // missed it must not end a game or a walk.
-        return (toy.IsMoving || toy.IsGrabbed) && Visible || GoAway();
+        // He stands on the message box he sees, or nowhere. A window sized anew
+        // must not end a game or a walk.
+        return (toy.IsMoving && misses < 2 || toy.IsGrabbed) && Visible || GoAway();
     }
 
     /// <summary>Whether a person sees the spot where he stands, though another program is in front.</summary>
@@ -340,7 +408,7 @@ sealed class Figure : Pane
     /// <summary>Tells the mod that he is here, as long as he can be.</summary>
     void Offer()
     {
-        if (isOff || footing.IsLost) claim.Drop(); else claim.Hold(IsOut, progress, Clock);
+        if (isOff || footing.IsLost) claim.Drop(); else claim.Hold(IsOut, progress, Kits.Modded.Where(one => !IsOn(one)), Clock);
         if (before == null || Now < tryUntil) return;
         costume = before;
         before = null;
@@ -378,6 +446,7 @@ sealed class Figure : Pane
             case "alone": Set(ref isAlone, "isAlone", last == "on"); break;
             case "plain": Set(ref isPlain, "isPlain", last == "on"); break;
             case "deaf": Listens(last != "on"); break;
+            case "week": Set(ref isWeek, "isWeek", last == "on"); break;
             case "focus":
                 double ends;
                 if (double.TryParse(last, NumberStyles.Float, CultureInfo.InvariantCulture, out ends)) SetFocus(ends / 1000);
@@ -388,12 +457,15 @@ sealed class Figure : Pane
     /// <summary>What the mod wrote down since the last time, the most important last.</summary>
     List<News> ReadNotes() { return Newspaper.All.Where(one => notes[one].IsNew(DateTime.UtcNow)).ToList(); }
 
+    /// <summary>With Claude in front it was seen there; only a fresh limit is still worth something.</summary>
+    void Skim() { if (ReadNotes().Contains(News.Fresh)) GoOn(); }
+
     /// <summary>Claude is behind another window: he looks in from the side if there is news.</summary>
     void Behind()
     {
         var front = Native.GetForegroundWindow();
         var isElsewhere = front != IntPtr.Zero && claude == IntPtr.Zero && !Native.IsTaskbar(front);
-        if (claude != IntPtr.Zero && tick % 7 == 5) ReadNotes();
+        if (claude != IntPtr.Zero && tick % 7 == 5) Skim();
         // Staying he has to know what Claude does, also where he is not to look in.
         var isQuiet = isOff || (!isStaying && !CanLookIn);
         if (isQuiet || claude != IntPtr.Zero) peek.Front();
@@ -402,7 +474,7 @@ sealed class Figure : Pane
         // A note that came while Claude was in front was seen there.
         if (!peek.IsBehind) ReadNotes();
         peek.Behind(brain.Counts, Now);
-        if (tick % 5 == 0) foreach (var one in ReadNotes()) LookIn(one);
+        if (tick % 5 == 0) foreach (var one in ReadNotes()) LookIn(one, false, notes[one].Words);
         var news = peek.Hears(brain.Counts);
         if (news != null) LookIn(news.Value);
         // In view it is looked at anyway.
@@ -411,17 +483,25 @@ sealed class Figure : Pane
 
     bool CanLookIn { get { return !isSilent && Feature.Peek.IsOpen; } }
 
-    void LookIn(News news, bool isTrial = false)
+    void LookIn(News news, bool isTrial = false, string words = "")
     {
         // Not into a game or a talk before people.
         if (!isTrial && (!CanLookIn || Native.IsPresenting())) return;
+        // Whoever studies is only called where Claude cannot go on alone.
+        if (!isTrial && IsStudying && news != News.Asks) { missed.Add(news); return; }
+        var last = news == News.Fresh && IsOn(Kit.Resume) ? LastChat : null;
+        if (last != null)
+        {
+            words = Local.Of("Go on: ", "Weiter mit: ") + last.Name;
+            GoOn(false);
+        }
         // On the screen the person is at he stands already, and tells it there.
         if (!isTrial && (isBeside || isStaying) && Screen.FromPoint(Cursor.Position).Bounds == Screen.FromPoint(new Point(home.X - 1, home.Y - 1)).Bounds)
         {
             if (isStaying || (news != News.Done && news != News.Failed && news != News.Asks)) Speak(news.TextOf());
             return;
         }
-        peek.Call(news, Now, isTrial);
+        peek.Call(news, Now, isTrial, words);
         if (peek.Since == null || slide.Enabled) return;
         guestAt = Screen.FromPoint(Cursor.Position);
         slide.Start();
@@ -441,10 +521,10 @@ sealed class Figure : Pane
         }
         shown = way.Value;
         var area = guestAt.WorkingArea;
-        int width = Wide * Dot, height = High * Dot, ground = area.Top + (int)(area.Height * 0.6);
+        int width = GuestWide * GuestDot, height = GuestHigh * GuestDot, ground = area.Top + (int)(area.Height * 0.6);
         guest.Stand(true, new Rectangle(area.Right - width, ground - height, width, height));
         guest.Invalidate();
-        int seen = (int)Math.Round(Peek.Wide * shown * Dot / 4), tall = Peek.Half * Dot / 2;
+        int seen = (int)Math.Round(Peek.Wide * shown * GuestDot / 4), tall = Peek.Half * GuestDot / 2;
         var him = new Rectangle(area.Right - seen, ground - tall, seen, tall);
         if (him.Contains(Cursor.Position)) guestHand.Cover(him); else guestHand.Rest();
     }
@@ -454,7 +534,7 @@ sealed class Figure : Pane
     {
         if (peek.Since == null) return;
         var beat = Native.HasAnimation() ? (int)((Now - peek.Since.Value) / 0.15) : 0;
-        int right = Wide * Dot, middle = High * Dot - Peek.Half * Dot / 4;
+        int right = GuestWide * GuestDot, middle = GuestHigh * GuestDot - Peek.Half * GuestDot / 4;
         foreach (var one in Peek.Lean(costume.Dress(Scene.Blocks(peek.What.MoodOf(), beat), beat), shown))
         {
             // Both edges from the same grid, so that no gap opens between two rows.
@@ -463,11 +543,11 @@ sealed class Figure : Pane
                 to.FillRectangle(brush, x, y, right + Quarter(one.X + one.W) - x, middle + Quarter(one.Y + 1) - y);
         }
         if (shown < 1) return;
-        Written(to, peek.What.TextOf(), (size, all) => all - size.Width - 2 * Dot, middle - Peek.Head * Dot / 4);
+        Written(to, peek.What.TextOf() + (peek.Words.Length == 0 ? "" : "\n" + Peek.Wrapped(peek.Words, 42)), (size, all) => all - size.Width - 2 * GuestDot, middle - Peek.Head * GuestDot / 4, GuestWide);
     }
 
     /// <summary>Quarters of his pixels in those of the screen.</summary>
-    int Quarter(int at) { return (int)Math.Floor(at * Dot / 4.0); }
+    int Quarter(int at) { return (int)Math.Floor(at * GuestDot / 4.0); }
 
     void ToClaude()
     {
@@ -510,7 +590,7 @@ sealed class Figure : Pane
     void Point()
     {
         // Never between the mouse and his menu.
-        if (tray.ContextMenuStrip.Visible) { hand.Rest(); return; }
+        if (IsMenuUp) { hand.Rest(); return; }
         if (!Visible || toy.IsGrabbed || Native.IsPressed()) return;
         var at = Pointer();
         toy.Point(at, mood);
@@ -522,7 +602,7 @@ sealed class Figure : Pane
         }
         else if (toy.IsOnCookie(at, mood)) hand.Cover(BoxAt(120, 52, 42, 46));
         else if (toy.IsOnHim(at)) hand.Cover(BoxAt(toy.Dx + Toy.Width - 8, toy.Dy, Toy.Width - 16, 56));
-        else if (ThingAt(at) == Thing.Gift || ThingAt(at) == Thing.Pet) hand.Cover(BoxAt(Toy.Width + 32 * (Math.Floor((at.X - Toy.Width) / 32) + 1), 0, 32, 44));
+        else if (ThingAt(at) == Thing.Gift || ThingAt(at) == Thing.Pet || ThingAt(at) == Thing.Paper) hand.Cover(BoxAt(Toy.Width + 32 * (Math.Floor((at.X - Toy.Width) / 32) + 1), 0, 32, 44));
         else hand.Rest();
     }
 
@@ -544,10 +624,36 @@ sealed class Figure : Pane
         if (toy.Ball != null) { toy.Hit(at); return; }
         boxes = Native.Windows(OwnId);
         toy.Press(at, mood);
+        hold.Stop();
+        if (toy.IsPressed) hold.Start();
         if (toy.IsGrabbed) return;
         var thing = ThingAt(at);
         if (thing == Thing.Gift) Unwrap();
+        if (thing == Thing.Paper) TakeSheet();
         if (thing == Thing.Pet) hop = 8;
+    }
+
+    bool IsMenuUp { get { return tray.ContextMenuStrip.Visible || held.Visible; } }
+
+    /// <summary>He is held down: only what helps, all of it at once, and the switches for it.</summary>
+    void OpenHeld()
+    {
+        hold.Stop();
+        if (!toy.IsPressed || !Native.IsPressed()) return;
+        toy.LetBe();
+        hand.Rest();
+        var menu = held.Items;
+        Empty(menu);
+        foreach (var one in Kits.Rows.Where(IsOn)) FillRow(one, menu);
+        if (menu.Count > 0) menu.Add(new ToolStripSeparator());
+        FillSwitches(Sub(menu, Local.Of("On and off", "An und aus")));
+        FillSizes(Sub(menu, Local.Of("Size", "Größe")));
+        menu.Add(Local.Of("Show me around", "Kurze Tour"), null, (s, e) => ShowAround());
+        Native.SetForegroundWindow(Handle);
+        // Beside him: under the pointer, letting go would choose something.
+        var left = (int)(home.X - (toy.Dx + Toy.Width) * Unit) - 6;
+        var isRight = left - Screen.FromPoint(home).WorkingArea.Left < Scaled(320);
+        held.Show(new Point(isRight ? (int)(home.X - toy.Dx * Unit) + 6 : left, (int)(home.Y - toy.Dy * Unit)), isRight ? ToolStripDropDownDirection.AboveRight : ToolStripDropDownDirection.AboveLeft);
     }
 
     void OpenMenu()
@@ -617,6 +723,7 @@ sealed class Figure : Pane
 
     void LetGo()
     {
+        hold.Stop();
         if (!toy.IsGrabbed) return;
         toy.Ledges = Ledges();
         toy.Hurdles = Hurdles();
@@ -671,17 +778,19 @@ sealed class Figure : Pane
     {
         get
         {
-            return IsHoursUp ? fiveHours : LastUsed;
+            return Shown.Used;
         }
     }
 
     bool IsToldUsed { get { return told != null && told.Used != null && told.IsFresh(Clock); } }
     int? LastUsed { get { return IsToldUsed ? told.Used : sight != null && sight.IsSpent ? 100 : IsUsageFresh ? usage : null; } }
     string LastLimit { get { return IsToldUsed ? told.Limit : IsUsageFresh ? limit : ""; } }
-    bool IsHoursUp { get { return (IsToldUsed || sight == null || !sight.IsSpent) && Told.IsHours(LastUsed, LastLimit, fiveHours); } }
+    int? WeekUsed { get { return week == null ? null : week.Week; } }
+    int? HoursUsed { get { return fiveHours == null ? null : fiveHours.Hours; } }
+    (int? Used, string Limit) Shown { get { return !IsToldUsed && sight != null && sight.IsSpent ? (100, LastLimit) : Told.Shown(LastUsed, LastLimit, HoursUsed, WeekUsed, isWeek); } }
 
     bool IsUsageFresh { get { return usage != null && Now - usageAt < UsageFor; } }
-    string LimitNow { get { return IsHoursUp ? "5H" : LastLimit; } }
+    string LimitNow { get { return Shown.Limit; } }
 
     bool IsBatteryUp { get { return UsedNow != null && (toy.IsHeld || (toy.Now == Toy.Phase.Home && toy.Ball == null && batteryUntil > Now)); } }
 
@@ -818,23 +927,30 @@ sealed class Figure : Pane
 
     void DrawSpeech(Graphics to)
     {
-        if (speech.Length > 0 && sayUntil == 0) sayUntil = Now + SayFor;
-        if (Now > sayUntil) speech = "";
-        var words = speech.Length > 0 ? speech : told != null && told.IsFresh(Clock) ? told.Words : "";
+        // Studying, only a question counts, and the answer to a command of the person's.
+        var isFresh = told != null && told.IsFresh(Clock);
+        var isHeard = isFresh && (!IsStudying || told.IsAsking || Clock - heardAt < 5);
+        // The mod has the first word: what a turn came to, then what he holds out.
+        var isTold = isFresh && !told.IsAsking && told.Words.Length > 0 && !IsStudying;
+        if (speech.Length > 0 && sayUntil == 0 && !isTold) sayUntil = Now + SayFor;
+        if (sayUntil > 0 && Now > sayUntil) speech = "";
+        var words = speech.Length > 0 && sayUntil > 0 ? speech : isHeard ? told.Words : "";
         if (words.Length == 0) return;
         // Over his middle, or as far to the right as it goes.
         Written(to, words, (size, all) => Math.Min(all - Scene.Width * Dot / 2 - size.Width / 2, all - size.Width), (High - Scene.Height - 1) * Dot);
     }
 
     /// <summary>A line in its dark box that stands on that height.</summary>
-    void Written(Graphics to, string text, Func<Size, int, int> leftOf, int bottom)
+    void Written(Graphics to, string text, Func<Size, int, int> leftOf, int bottom, int wide = 0)
     {
-        using (var font = new Font(SystemFonts.MessageBoxFont.FontFamily, (float)(12 * Unit), FontStyle.Regular, GraphicsUnit.Pixel))
+        var dot = wide > 0 ? GuestDot : Dot;
+        // However small he is, his words can be read.
+        using (var font = new Font(SystemFonts.MessageBoxFont.FontFamily, (float)(12 * dot / (double)Pixel / (wide > 0 ? 1 : Math.Min(1, zoom))), FontStyle.Regular, GraphicsUnit.Pixel))
         using (var back = new SolidBrush(Color.FromArgb(26, 26, 26)))
         {
             var size = TextRenderer.MeasureText(to, text, font);
-            var all = Wide * Dot;
-            var whole = new Size(Math.Min(all, size.Width + 2 * Dot), size.Height + Dot);
+            var all = (wide > 0 ? wide : Wide) * dot;
+            var whole = new Size(Math.Min(all, size.Width + 2 * dot), size.Height + dot);
             var box = new Rectangle(Math.Max(0, leftOf(whole, all)), bottom - whole.Height, whole.Width, whole.Height);
             to.FillRectangle(back, box);
             TextRenderer.DrawText(to, text, font, box, Color.White, Color.FromArgb(26, 26, 26),
@@ -865,6 +981,7 @@ sealed class Figure : Pane
         Feature.Hide(extras, Feature.Clock());
         extras.HasMusic = ear.HasMusic;
         extras.IsBare = isBare;
+        extras.HasPaper = HasPaper;
         extras.Minutes = focusEnds > Clock ? (int)Math.Ceiling((focusEnds - Clock) / 60) : 0;
         if (isAlone) extras.Pet = 0;
         if (petUntil > Now) extras.Pet = Math.Max(2, extras.Pet);
@@ -900,10 +1017,10 @@ sealed class Figure : Pane
     void Ring()
     {
         if (focusEnds <= 0 || focusEnds > Clock) return;
+        Speak(Local.Of("Time for a break!", "Zeit für eine Pause!"));
         SetFocus(0);
         SystemSounds.Asterisk.Play();
         brain.React(Mood.Cheer, 5, Now);
-        Speak(Local.Of("Time for a break!", "Zeit für eine Pause!"));
     }
 
     void SetFocus(double ends)
@@ -911,7 +1028,97 @@ sealed class Figure : Pane
         focusEnds = ends;
         Store("focusEnds", ends.ToString("0", CultureInfo.InvariantCulture));
         DressUp();
+        if (IsStudying || missed.Count == 0) return;
+        var all = missed.ToList();
+        missed.Clear();
+        LookIn(all.Max());
+        Speak(Newspaper.Summary(all));
     }
+
+    bool IsStudying { get { return focusEnds > Clock; } }
+
+    /// <summary>Once in an answer how much longer it may take, and once in five hours that they will not last.</summary>
+    void Foretell()
+    {
+        if (IsStudying) return;
+        var busy = brain.BusyFor(Now);
+        if (busy == null) hasGuessed = false;
+        else if (!hasGuessed && busy > 30 && IsOn(Kit.Waits))
+        {
+            var left = LeftAfter(busy.Value);
+            if (left >= 60) { hasGuessed = true; Speak(Waits.TextOf(left.Value)); }
+        }
+        var end = LimitEnd;
+        if (end != null && IsOn(Kit.Forecast) && HoursUsed >= 50 && Math.Abs(fiveHours.HoursEnd - warnedFor) > 600)
+        {
+            warnedFor = fiveHours.HoursEnd;
+            Speak(Forecast.TextOf(end.Value));
+            return;
+        }
+        var today = IsOn(Kit.Share) && WeekUsed >= 50 && WeekUsed < 100 && !share.HasTold ? TodayLeft() : null;
+        if (today <= 0)
+        {
+            share.HasTold = true;
+            Store("weekShare", share.Kept);
+            Speak(Share.TextOf(today.Value, week.WeekEnd));
+            return;
+        }
+        var id = sight == null || sight.Page == null ? null : Words.SessionOf(sight.Page);
+        if (IsOn(Kit.Long) && id != null && told != null && told.IsFresh(Clock) && longs.WantsWord(id, told.Context)) { Speak(Long.Text); return; }
+        if (IsOn(Kit.Hang) && sessions.WantsWord()) { Speak(Local.Of("A Code chat may be stuck", "Ein Code-Chat hängt vielleicht")); return; }
+        if (!IsOn(Kit.Dates) || Stored("dueTold") == Today.ToString()) return;
+        var due = Due.From(Stored("dates"), Today).FirstOrDefault();
+        if (due == null || due.Day > Today + 1) return;
+        Store("dueTold", Today.ToString());
+        Speak(due.TextOn(Today));
+    }
+
+    /// <summary>How much of the week is left for today.</summary>
+    int? TodayLeft()
+    {
+        if (WeekUsed == null) return null;
+        var before = share.Kept;
+        var today = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(Clock).ToLocalTime().Date;
+        share.See(WeekUsed.Value, week.WeekEnd, Progress.DayOf(today));
+        if (share.Kept != before) Store("weekShare", share.Kept);
+        return share.Left(WeekUsed.Value, (today.ToUniversalTime() - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds);
+    }
+
+    /// <summary>All sessions of the Code tab, also while Claude is not in front.</summary>
+    void Watch()
+    {
+        var all = Told.All(CodeFolder);
+        var here = sight == null || sight.Page == null ? null : Words.SessionOf(sight.Page);
+        sessions.See(all, ClaudeInFront() == IntPtr.Zero ? null : here, Clock);
+        var title = here == null ? "" : Bookmark.Plain(sight.Title);
+        string old;
+        if (title.Length == 0 || names.TryGetValue(here, out old) && old == title) return;
+        foreach (var gone in names.Keys.Where(one => !all.ContainsKey(one)).ToList()) names.Remove(gone);
+        names[here] = title;
+        Store("chatNames", Bookmark.Kept(names.Select(one => new Bookmark { Link = one.Key, Name = one.Value })));
+    }
+
+    /// <summary>Claude showed an error: is it Claude itself? Only trouble is worth a word.</summary>
+    void Inquire()
+    {
+        if (brain.Counts.Failed == failed) return;
+        failed = brain.Counts.Failed;
+        if (!IsOn(Kit.Status) || Now - statusAt <= Status.Again) return;
+        statusAt = Now;
+        AskStatus(true);
+    }
+
+    async void AskStatus(bool isQuiet)
+    {
+        bool? hasTrouble = null;
+        try { hasTrouble = Status.HasTrouble(await Task.Run(() => Updater.Read(Status.Page))); }
+        // Without a net there is no answer, and nothing is wrong with him.
+        catch (Exception) { }
+        if (!isQuiet || hasTrouble == true) Speak(Status.TextOf(hasTrouble));
+    }
+
+    double? LeftAfter(double busy) { return Waits.Left(Waits.From(Stored(Waits.Key(sight != null && Words.IsCode(sight.Page)))), busy); }
+    double? LimitEnd { get { return HoursUsed == null ? null : Forecast.End(HoursUsed.Value, fiveHours.HoursEnd, Clock); } }
 
     /// <summary>Beside the window's thread: the sound system may take its time.</summary>
     async void Hear()
@@ -956,6 +1163,9 @@ sealed class Figure : Pane
     void BackToClaude() { isOff = false; ToFront(); }
     void ToFront() { if (Native.IsOpen(claude)) Native.SetForegroundWindow(claude); }
 
+    int misses;
+    string cornerPage;
+
     async void Look(IntPtr window, Native.Rect box, bool isBehind = false)
     {
         bool isLost;
@@ -976,6 +1186,7 @@ sealed class Figure : Pane
             sight = found;
             ReadLimit(found, true);
             brain.See(found, Now, IsTold(found));
+            KeepWait(found);
             return;
         }
         lookMs = (Now - start) * 1000;
@@ -990,16 +1201,30 @@ sealed class Figure : Pane
         ReadLimit(found, peek.IsBehind);
         var isTold = IsTold(found);
         brain.See(found, Now, isTold);
+        KeepWait(found);
         if (isTold) footing.See(found.HasCorner, told != null && told.IsAsking, Now);
         else if (found.HasCorner && Words.IsCode(found.Page)) footing.See(true, false, Now);
         // Moved while it was read: the corner belongs to neither place.
         Native.Rect after;
         if (!Native.GetFrame(window, out after) || !after.Equals(box)) return;
         // A question hides the box for a while; he comes back to the same place.
-        if (!found.HasCorner && isTold) return;
+        var isAsked = isTold && told != null && told.IsAsking;
+        misses = found.HasCorner || isAsked ? 0 : misses + 1;
+        if (!found.HasCorner && isAsked) return;
+        // One look that missed the box on the same page does not hide him: the next one tells, and comes at once.
+        var isSame = cornerPage == found.Page;
+        cornerPage = found.Page;
+        if (misses == 1 && isSame) { pace.Hurry(); return; }
         cornerFor = found.HasCorner ? new Size(box.Width, box.Height) : Size.Empty;
         corner = new Point((int)found.CornerX - box.Left, (int)found.CornerY - box.Top);
         boxLeft = (int)found.BoxLeft - box.Left;
+    }
+
+    void KeepWait(Sight found)
+    {
+        if (brain.Took == null) return;
+        var key = Waits.Key(Words.IsCode(found.Page));
+        Store(key, Waits.With(Stored(key), brain.Took.Value));
     }
 
     /// <summary>Whether the mod of that session has given him over, and tells of it.</summary>
@@ -1012,13 +1237,15 @@ sealed class Figure : Pane
 
     void ReadLimit(Sight found, bool isBehind)
     {
-        if (Math.Abs(Now - fiveHoursAt) > 5) { fiveHours = Told.HoursIn(CodeFolder, Clock); fiveHoursAt = Now; }
+        if (Math.Abs(Now - fiveHoursAt) > 5) { fiveHours = Told.HoursIn(CodeFolder, Clock); week = Told.WeekIn(CodeFolder, Clock); fiveHoursAt = Now; }
         if (found.Used != null) { usage = found.Used; limit = found.Limit; usageAt = Now; }
         var used = found.IsSpent ? 100 : found.Used;
         var news = used == null ? null : meter.Read(used.Value, Now);
         if (news == null) return;
-        if (isBehind) LookIn(news.Value);
-        else if (place.IsOurs(Now)) Speak(news.Value.TextOf());
+        if (isBehind) { LookIn(news.Value); return; }
+        if (!place.IsOurs(Now)) return;
+        if (IsStudying) missed.Add(news.Value); else Speak(news.Value.TextOf());
+        if (news == News.Fresh) GoOn(false);
     }
 
     static string ClaudeHome
@@ -1090,7 +1317,7 @@ sealed class Figure : Pane
             Local.Of("Buttons there: ", "Knöpfe dort: ") + (sight == null ? "" : string.Join(", ", sight.Nearby.Take(12))),
             Local.Of("Code mod installed: ", "Code-Mod installiert: ") + Local.YesNo(HasMod()) + Local.Of(", hands him over: ", ", gibt ihn ab: ") + Local.YesNo(told != null && told.IsHis) + Local.Of(", figure allowed now: ", ", Figur gerade erlaubt: ") + Local.YesNo(IsHere),
             Local.Of("Recent: ", "Zuletzt: ") + string.Join(" > ", visited),
-            Local.Of("Search: ", "Suche: ") + looker.LastSearch,
+            Local.Of("Search: ", "Suche: ") + looker.LastSearch + "; " + looker.LastFields,
             Local.Of("Touched: ", "Angefasst: ") + presses + Local.Of(", lifted: ", ", hochgehoben: ") + drags
                 + Local.Of(", usage read: ", ", Nutzung gelesen: ") + Local.YesNo(usage != null) + Local.Of(", music: ", ", Musik: ") + Local.YesNo(ear.HasMusic),
             Local.Of("Usage button: ", "Nutzungs-Knopf: ") + looker.LastUsage,
@@ -1101,7 +1328,9 @@ sealed class Figure : Pane
 
     int Scaled(double value) { return (int)Math.Round(value * scale); }
 
-    int Dot { get { return Math.Max(2, Scaled(Pixel)); } }
+    int Dot { get { return Math.Max(2, Scaled(Pixel * zoom)); } }
+    /// <summary>At the side of the screen he is always as large.</summary>
+    int GuestDot { get { return Math.Max(2, Scaled(Pixel)); } }
 
     static Icon DrawIcon()
     {
@@ -1115,20 +1344,78 @@ sealed class Figure : Pane
     void FillMenu()
     {
         var menu = tray.ContextMenuStrip.Items;
+        Empty(menu);
+        ((ToolStripMenuItem)menu.Add(Local.Of("Show figure", "Figur zeigen"), null, (s, e) => { if (isOff) BackToClaude(); else isOff = true; })).Checked = !isOff;
+        var busy = brain.BusyFor(Now);
+        if (busy >= 60)
+        {
+            var left = LeftAfter(busy.Value);
+            var minutes = (int)(busy.Value / 60);
+            Grey(Local.Of("Claude has worked for " + minutes + " min", "Claude arbeitet seit " + minutes + " min") + (left == null ? "" : " · " + Waits.TextOf(left.Value)), menu);
+        }
+        if (LimitEnd != null && IsOn(Kit.Forecast)) Grey(Forecast.TextOf(LimitEnd.Value), menu);
+        var today = IsOn(Kit.Share) ? TodayLeft() : null;
+        if (today != null) Grey(Share.TextOf(today.Value, week.WeekEnd), menu);
+        foreach (var one in Kits.Rows.Where(it => IsOn(it) && top.Contains(it))) FillRow(one, menu);
+        var rest = Sub(menu, Local.Of("More", "Mehr"));
+        foreach (var one in Kits.Rows.Where(it => IsOn(it) && !top.Contains(it))) FillRow(one, rest.DropDownItems);
+        if (rest.DropDownItems.Count == 0) menu.Remove(rest);
+        menu.Add(new ToolStripSeparator());
+        FillPlay(Sub(menu, Local.Of("Play", "Spielen")));
+        FillLooks(Sub(menu, Local.Of("Looks", "Aussehen")).DropDownItems);
+        FillSettings(Sub(menu, Local.Of("Settings", "Einstellungen")).DropDownItems);
+        var ahead = Feature.Ahead(Feature.Clock());
+        if (ahead != null) Grey(ahead, menu);
+        menu.Add(new ToolStripSeparator());
+        menu.Add(isUpdating ? Local.Of("Updating …", "Update läuft …") : Local.Of("Check for updates", "Nach Update suchen"), null, (s, e) => Update()).Enabled = !isUpdating;
+        menu.Add(Local.Of("Quit", "Beenden"), null, (s, e) => { tray.Visible = false; Application.Exit(); });
+    }
+
+    static void Empty(ToolStripItemCollection menu)
+    {
         var old = menu.Cast<ToolStripItem>().ToList();
         menu.Clear();
         foreach (var one in old) one.Dispose();
-        ((ToolStripMenuItem)menu.Add(Local.Of("Show figure", "Figur zeigen"), null, (s, e) => { if (isOff) BackToClaude(); else isOff = true; })).Checked = !isOff;
-        FillPlay((ToolStripMenuItem)menu.Add(Local.Of("Play", "Spielen")));
-        if (Feature.Play.IsOpen)
+    }
+
+    static ToolStripMenuItem Sub(ToolStripItemCollection to, string title) { return (ToolStripMenuItem)to.Add(title); }
+    static void Grey(string text, ToolStripItemCollection to) { to.Add(text).Enabled = false; }
+    bool IsOn(Kit one) { return !off.Contains(one); }
+
+    void FillRow(Kit one, ToolStripItemCollection menu)
+    {
+        switch (one)
         {
-            var times = (ToolStripMenuItem)menu.Add(Local.Of("Study together", "Zusammen lernen"));
-            foreach (var minutes in new[] { 15, 25, 45, 60 })
-                Add(times, minutes + Local.Of(" minutes", " Minuten"), () => SetFocus(Clock + minutes * 60));
-            if (focusEnds > Clock) Add(times, Local.Of("Stop", "Beenden"), () => SetFocus(0));
+            case Kit.Study: if (Feature.Play.IsOpen) FillTimes(Sub(menu, one.TitleOf())); break;
+            case Kit.Chats:
+                Watch();
+                if (sessions.All.Count > 0) FillChats(Sub(menu, Sessions.TitleOf(sessions.All.Select(it => it.State))));
+                break;
+            case Kit.Stack: FillStack(Sub(menu, one.TitleOf() + (Tasks.Count == 0 ? "" : " (" + Tasks.Count + ")"))); break;
+            case Kit.Results: FillResults(menu); break;
+            case Kit.Checks: FillChecks(Sub(menu, one.TitleOf())); break;
+            case Kit.Dates: FillDates(menu); break;
+            case Kit.Cards: FillCards(Sub(menu, one.TitleOf())); break;
+            case Kit.Marks: FillMarks(Sub(menu, one.TitleOf())); break;
+            case Kit.Resume:
+                var last = LastChat;
+                if (last != null && !IsHereNow(last)) menu.Add(one.TitleOf() + ": " + Plain(last.Name), null, (s, e) => { Visit(last.Link); BackToClaude(); });
+                break;
+            case Kit.Voice: FillVoice(Sub(menu, one.TitleOf())); break;
         }
-        var costumes = (ToolStripMenuItem)menu.Add(Local.Of("Costume", "Kostüm"));
-        var colors = Feature.Play.IsOpen ? (ToolStripMenuItem)menu.Add(Local.Of("Color", "Farbe")) : null;
+    }
+
+    void FillTimes(ToolStripMenuItem times)
+    {
+        foreach (var minutes in new[] { 15, 25, 45, 60 })
+            Add(times, minutes + Local.Of(" minutes", " Minuten"), () => SetFocus(Clock + minutes * 60));
+        if (focusEnds > Clock) Add(times, Local.Of("Stop", "Beenden"), () => SetFocus(0));
+    }
+
+    void FillLooks(ToolStripItemCollection looks)
+    {
+        var costumes = (ToolStripMenuItem)looks.Add(Local.Of("Costume", "Kostüm"));
+        var colors = Feature.Play.IsOpen ? (ToolStripMenuItem)looks.Add(Local.Of("Color", "Farbe")) : null;
         foreach (var one in colors == null ? Costume.InTurn : Costume.InTurn.Concat(Costume.Paints))
         {
             var isOpen = one.IsOpen(Feature.Clock());
@@ -1137,11 +1424,11 @@ sealed class Figure : Pane
             row.Checked = one == costume;
             row.Enabled = isOpen && one.Needs <= progress.Level;
         }
-        if (Feature.Play.IsOpen) Grey(Standing());
-        if (Feature.Hours.IsOpen) Grey(hours.Text);
+        if (Feature.Play.IsOpen) Grey(Standing(), looks);
+        if (Feature.Hours.IsOpen) Grey(hours.Text, looks);
         if (Feature.Throwing.IsOpen)
         {
-            var flights = (ToolStripMenuItem)menu.Add(Local.Of("Flying", "Fliegen"));
+            var flights = (ToolStripMenuItem)looks.Add(Local.Of("Flying", "Fliegen"));
             foreach (var one in Flights.All.Where(it => Flights.Comes(it).IsOpen))
             {
                 var isOpen = Flights.Needs(one) <= progress.Level;
@@ -1152,30 +1439,439 @@ sealed class Figure : Pane
         }
         if (Feature.Gifts.IsOpen)
         {
-            var hat = (ToolStripMenuItem)menu.Add(Local.Of("Wear hat and present", "Mütze und Geschenk tragen"), null, (s, e) => Turn(ref isBare, "isBare"));
+            var hat = (ToolStripMenuItem)looks.Add(Local.Of("Wear hat and present", "Mütze und Geschenk tragen"), null, (s, e) => Turn(ref isBare, "isBare"));
             hat.Checked = !isBare && !isPlain;
             hat.Enabled = !isPlain;
         }
-        if (Feature.Pet.IsOpen) FillPets((ToolStripMenuItem)menu.Add(Local.Of("Pet", "Haustier")));
+        if (Feature.Pet.IsOpen) FillPets((ToolStripMenuItem)looks.Add(Local.Of("Pet", "Haustier")));
         if (Feature.Gifts.IsOpen)
         {
             var name = Feature.Pet.IsOpen ? Local.Of("Weather, pet and hats", "Wetter, Haustier und Hüte") : Local.Of("Weather and hats", "Wetter und Hüte");
-            ((ToolStripMenuItem)menu.Add(name, null, (s, e) => Turn(ref isPlain, "isPlain"))).Checked = !isPlain;
+            ((ToolStripMenuItem)looks.Add(name, null, (s, e) => Turn(ref isPlain, "isPlain"))).Checked = !isPlain;
         }
-        var ahead = Feature.Ahead(Feature.Clock());
-        if (ahead != null) Grey(ahead);
+        FillSizes(Sub(looks, Local.Of("Size", "Größe")));
+    }
+
+    void FillSizes(ToolStripMenuItem sizes)
+    {
+        foreach (var one in Zooms) Add(sizes, one.Item2, () => Resize(one.Item1)).Checked = one.Item1 == zoom;
+    }
+
+    void Resize(double to)
+    {
+        toy.Settle();
+        leash.Settle();
+        zoom = to;
+        Store("zoom", to.ToString(CultureInfo.InvariantCulture));
+    }
+
+    void FillSwitches(ToolStripMenuItem switches)
+    {
+        Action<Kit> turn = one => Add(switches, one.TitleOf(), () => { Store("helpOff", Kits.Kept(off = Kits.Turned(off, one))); DressUp(); }).Checked = IsOn(one);
+        foreach (var one in Kits.Rows) turn(one);
+        switches.DropDownItems.Add(new ToolStripSeparator());
+        Grey(Local.Of("He tells me:", "Er sagt mir Bescheid:"), switches.DropDownItems);
+        foreach (var one in Kits.Words) turn(one);
+        if (Feature.Peek.IsOpen) ((ToolStripMenuItem)switches.DropDownItems.Add(Local.Of("Look in when Claude is done or needs me", "Reingucken, wenn Claude fertig ist oder mich braucht"), null, (s, e) => Turn(ref isSilent, "isSilent"))).Checked = !isSilent;
+        switches.DropDownItems.Add(new ToolStripSeparator());
+        ((ToolStripMenuItem)switches.DropDownItems.Add(Local.Of("Ask Claude about marked text (Ctrl+Alt+C)", "Markierten Text an Claude geben (Strg+Alt+C)"), null, (s, e) => { Turn(ref isKeyOff, "isKeyOff"); Native.TakeKey(Handle, !isKeyOff); })).Checked = !isKeyOff;
+    }
+
+    void FillSettings(ToolStripItemCollection menu)
+    {
+        FillSwitches(Sub(menu, Local.Of("On and off", "An und aus")));
+        var above = Sub(menu, Local.Of("At the top of the menu", "Oben im Menü"));
+        Action<string, IEnumerable<Kit>> arrange = (title, all) => Add(above, title, () => KeepTop(all.ToList()));
+        arrange(Local.Of("For studying", "Für Lernen"), Kits.Learning);
+        arrange(Local.Of("For coding", "Für Programmieren"), Kits.Coding);
+        arrange(Local.Of("As it was", "Wie am Anfang"), Kits.First);
+        above.DropDownItems.Add(new ToolStripSeparator());
+        foreach (var one in Kits.Rows) Add(above, one.TitleOf(), () => KeepTop(Kits.Turned(top, one))).Checked = top.Contains(one);
+
+        var limits = Sub(menu, Local.Of("Battery shows", "Akku zeigt"));
+        Add(limits, Local.Of("5 hours", "5 Stunden") + Percent(HoursUsed), () => PickLimit(false)).Checked = !isWeek;
+        Add(limits, Local.Of("Week", "Woche") + Percent(WeekUsed), () => PickLimit(true)).Checked = isWeek;
+        ((ToolStripMenuItem)menu.Add(Local.Of("Always there, also over other programs", "Immer da, auch über anderen Programmen"), null, (s, e) => Turn(ref isAlways, "isAlways"))).Checked = isAlways;
+        ((ToolStripMenuItem)menu.Add(Local.Of("Start with Windows", "Mit Windows starten"), null, (s, e) => ToggleStart())).Checked = StartsWithWindows();
+        menu.Add(Local.Of("Show me around", "Kurze Tour"), null, (s, e) => ShowAround());
         menu.Add(new ToolStripSeparator());
         // Only the first part of the address: the rest names the conversation.
         var page = sight == null || sight.Page == null ? "?" : Looker.First(sight.Page);
-        Grey(Local.Of("Page: ", "Seite: ") + page + Local.Of(" · Message box found: ", " · Eingabefeld erkannt: ") + Local.YesNo(sight != null && sight.HasCorner));
-        Grey(Local.Of("Buttons there: ", "Knöpfe dort: ") + (sight == null ? "" : Short(string.Join(", ", sight.Nearby.Take(8)), 120)));
+        Grey(Local.Of("Page: ", "Seite: ") + page + Local.Of(" · Message box found: ", " · Eingabefeld erkannt: ") + Local.YesNo(sight != null && sight.HasCorner), menu);
+        Grey(Local.Of("Buttons there: ", "Knöpfe dort: ") + (sight == null ? "" : Short(string.Join(", ", sight.Nearby.Take(8)), 120)), menu);
         menu.Add(Local.Of("Copy diagnostics", "Diagnose kopieren"), null, (s, e) => CopyReport());
-        menu.Add(new ToolStripSeparator());
-        if (Feature.Peek.IsOpen) ((ToolStripMenuItem)menu.Add(Local.Of("Look in when Claude is done or needs me", "Reingucken, wenn Claude fertig ist oder mich braucht"), null, (s, e) => Turn(ref isSilent, "isSilent"))).Checked = !isSilent;
-        ((ToolStripMenuItem)menu.Add(Local.Of("Always there, also over other programs", "Immer da, auch über anderen Programmen"), null, (s, e) => Turn(ref isAlways, "isAlways"))).Checked = isAlways;
-        ((ToolStripMenuItem)menu.Add(Local.Of("Start with Windows", "Mit Windows starten"), null, (s, e) => ToggleStart())).Checked = StartsWithWindows();
-        menu.Add(isUpdating ? Local.Of("Updating …", "Update läuft …") : Local.Of("Check for updates", "Nach Update suchen"), null, (s, e) => Update()).Enabled = !isUpdating;
-        menu.Add(Local.Of("Quit", "Beenden"), null, (s, e) => { tray.Visible = false; Application.Exit(); });
+    }
+
+    void KeepTop(List<Kit> all) { Store("helpTop", Kits.Kept(top = all)); }
+
+    static List<string> Tasks { get { return Stack.From(Stored("stack")); } set { Store("stack", Stack.Kept(value)); } }
+
+    void FillStack(ToolStripMenuItem list)
+    {
+        var all = Tasks;
+        Add(list, Local.Of("Write down a task …", "Aufgabe aufschreiben …"), () =>
+        {
+            using (var field = new TextBox { Multiline = true, Size = new Size(380, 80) })
+                if (Enter(Local.Of("What should Claude do next?", "Was soll Claude als Nächstes machen?"), field)) Put(field.Text);
+        });
+        Add(list, Local.Of("Add the text I copied", "Kopierten Text aufnehmen"), () => Put(Copied()));
+        var last = Stored("stackTaken");
+        if (!string.IsNullOrEmpty(last) && !all.Contains(last)) Add(list, Local.Of("Put back: ", "Zurücklegen: ") + Plain(Stack.Short(last)), () => Tasks = Stack.With(Tasks, last, true) ?? Tasks);
+        if (all.Count > 0) list.DropDownItems.Add(new ToolStripSeparator());
+        foreach (var one in all)
+        {
+            var ways = Sub(list.DropDownItems, Plain(Stack.Short(one)));
+            Add(ways, Local.Of("Copy and take off", "Kopieren und abhaken"), () => Take(one));
+            Add(ways, Local.Of("Open in a new chat", "In neuem Chat öffnen"), () => { TakeOff(one); AskClaude(one); });
+            Add(ways, Local.Of("Delete the task", "Aufgabe löschen"), () => TakeOff(one));
+        }
+    }
+
+    void Put(string text)
+    {
+        var all = Stack.With(Tasks, text);
+        if (all != null) Tasks = all;
+        Speak(all != null ? Local.Of("Noted!", "Notiert!") : Local.Of("Nothing new to note", "Nichts Neues zum Notieren"));
+    }
+
+    /// <summary>It can be laid back until the next one goes.</summary>
+    static void TakeOff(string task)
+    {
+        Store("stackTaken", task);
+        Tasks = Tasks.Where(one => one != task).ToList();
+    }
+
+    void Take(string task)
+    {
+        if (!Copy(task)) return;
+        TakeOff(task);
+        Speak(Local.Of("Copied: paste it with Ctrl+V", "Kopiert: mit Strg+V einfügen"));
+    }
+
+    static bool Enter(string text, params System.Windows.Forms.Control[] fields)
+    {
+        return Ask(text, fields, (Local.Of("Save", "Speichern"), DialogResult.Yes), (Local.Of("Cancel", "Abbrechen"), DialogResult.Cancel)) == DialogResult.Yes;
+    }
+
+    int Today { get { return Progress.DayOf(new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(Clock).ToLocalTime()); } }
+
+    void FillDates(ToolStripItemCollection menu)
+    {
+        var today = Today;
+        var all = Due.From(Stored("dates"), today);
+        var list = Sub(menu, Kit.Dates.TitleOf() + (all.Count == 0 ? "" : " · " + Plain(all[0].TextOn(today))));
+        Add(list, Local.Of("Enter a date …", "Termin eintragen …"), () => EnterDate(all, today));
+        if (all.Count == 0) return;
+        list.DropDownItems.Add(new ToolStripSeparator());
+        foreach (var one in all) Grey(Plain(one.TextOn(today)), list.DropDownItems);
+        list.DropDownItems.Add(new ToolStripSeparator());
+        var away = Sub(list.DropDownItems, Local.Of("Remove", "Entfernen"));
+        foreach (var one in all) Add(away, Plain(one.Name), () => Store("dates", Due.Kept(all.Where(it => it != one))));
+    }
+
+    void EnterDate(List<Due> all, int today)
+    {
+        var from = new DateTime(1970, 1, 1).AddDays(today);
+        using (var field = new TextBox { Size = new Size(380, 24) })
+        using (var picker = new DateTimePicker { MinDate = from, Value = from, Size = new Size(380, 24) })
+        {
+            if (!Enter(Local.Of("What is due, and when?", "Was steht an, und wann?"), field, picker)) return;
+            var one = new Due { Day = (int)(picker.Value.Date - new DateTime(1970, 1, 1)).TotalDays, Name = Stack.Short(field.Text) };
+            if (one.Name.Length == 0) return;
+            if (all.All(it => it.Day != one.Day || it.Name != one.Name)) Store("dates", Due.Kept(all.Concat(new[] { one })));
+            Speak(one.TextOn(today));
+        }
+    }
+
+    void FillResults(ToolStripItemCollection menu)
+    {
+        var all = Result.AllOf(Told.All(CodeFolder).Values);
+        if (all.Count == 0) return;
+        var list = Sub(menu, Kit.Results.TitleOf());
+        // What opens comes to the front, not Claude.
+        foreach (var path in all) list.DropDownItems.Add(Plain(Result.NameOf(path)), null, (s, e) => OpenFile(path));
+    }
+
+    /// <summary>The last chat Claude worked in, to come back to.</summary>
+    static Bookmark LastChat { get { return Bookmark.From(Stored("lastChat")).FirstOrDefault(); } }
+    bool IsHereNow(Bookmark one) { return sight != null && one.Link == Bookmark.LinkOf(sight.Page); }
+
+    void Follow()
+    {
+        var link = brain.IsBusy && sight != null ? Bookmark.LinkOf(sight.Page) : null;
+        if (link == null) return;
+        var one = new Bookmark { Link = link, Name = Bookmark.NameOf(sight.Title, DateTime.Now) };
+        var last = LastChat;
+        // Without a title its name is the time: that of its start is enough.
+        if (last == null || last.Link != link || (last.Name != one.Name && Bookmark.Plain(sight.Title).Length > 0)) Store("lastChat", Bookmark.Kept(new[] { one }));
+    }
+
+    /// <summary>The limit is fresh: he holds out the chat it stopped in.</summary>
+    void GoOn(bool isSaid = true)
+    {
+        var last = LastChat;
+        if (!IsOn(Kit.Resume) || last == null || IsHereNow(last)) return;
+        sheet = last.Link;
+        sheetUntil = Now + 600;
+        DressUp();
+        if (isSaid && !IsStudying) OfferSheet();
+    }
+
+    void FillVoice(ToolStripMenuItem list)
+    {
+        if (Native.IsReading) Add(list, Local.Of("Stop reading", "Aufhören"), Native.Hush);
+        var session = toldOf;
+        if (session != null && Told.Answer(CodeFolder, session) != null) Add(list, Local.Of("Claude's last answer here", "Claudes letzte Antwort hier"), () => Read(Told.Answer(CodeFolder, session)));
+        Add(list, Local.Of("The text I copied", "Den kopierten Text"), () => Read(Copied()));
+    }
+
+    void Read(string text)
+    {
+        var words = Voice.Plain(text);
+        if (words.Length == 0) Speak(Local.Of("Copy a text first", "Erst einen Text kopieren"));
+        else if (!Try(() => Native.Read(words, Voice.IsGerman(words)))) Speak(Local.Of("That did not work", "Das hat nicht geklappt"));
+    }
+
+    void ShowAround() { tour = Tour.ToList(); BackToClaude(); }
+
+    /// <summary>One line at a time, and only where he can be seen saying it.</summary>
+    void Guide()
+    {
+        if (speech.Length > 0 || IsStudying || tour.Count == 0 || sight == null || !sight.HasCorner) return;
+        Speak(tour[0]);
+        tour.RemoveAt(0);
+        Store("hasTour", "1");
+    }
+
+    /// <summary>A file, or a chat by its address.</summary>
+    void OpenFile(string path)
+    {
+        if (path.StartsWith("claude://", StringComparison.Ordinal)) Visit(path);
+        else if (!Result.IsThere(path)) Speak(Local.Of("The file is gone", "Die Datei ist weg"));
+        else if (Result.IsShown(path)) Visit(path);
+        else Try(() => Native.ShowFile(path));
+    }
+
+    /// <summary>Claude is done: he holds out what was made, and after it the next task.</summary>
+    void Serve(string file)
+    {
+        sheet = IsOn(Kit.Results) ? file : null;
+        sheetUntil = Now + 120;
+        DressUp();
+        if (!IsStudying) OfferSheet();
+    }
+
+    void OfferSheet()
+    {
+        if (sheet != null && sheet.StartsWith("claude://", StringComparison.Ordinal)) Speak(Local.Of("Click: on with ", "Klick: weiter mit ") + Stack.Short(LastChat == null ? "" : LastChat.Name, 20));
+        else if (sheet != null) Speak(Local.Of("Click opens ", "Klick öffnet ") + Stack.Short(Result.NameOf(sheet), 20));
+        else if (HasPaper) Speak(Local.Of("Next task: click copies it", "Nächste Aufgabe: Klick kopiert sie"));
+    }
+
+    bool HasPaper { get { return sheetUntil > Now && (sheet != null || IsOn(Kit.Stack) && Tasks.Count > 0); } }
+
+    void TakeSheet()
+    {
+        if (sheet != null)
+        {
+            var file = sheet;
+            sheet = null;
+            OpenFile(file);
+            OfferSheet();
+        }
+        else
+        {
+            sheetUntil = 0;
+            var task = Tasks.FirstOrDefault();
+            if (task != null) Take(task);
+        }
+        DressUp();
+    }
+
+    static string Percent(int? used) { return used == null ? "" : " (" + used + " %)"; }
+
+    void PickLimit(bool does)
+    {
+        Set(ref isWeek, "isWeek", does);
+        ShowBattery();
+    }
+
+    void FillChats(ToolStripMenuItem chats)
+    {
+        foreach (var one in sessions.All)
+        {
+            string name;
+            if (!names.TryGetValue(one.Id, out name)) name = one.Folder.Length == 0 ? Local.Of("Chat without a name", "Chat ohne Namen") : Local.Of("Chat in ", "Chat in ") + one.Folder;
+            var link = Bookmark.LinkOf("/code/" + one.Id);
+            Add(chats, Plain(name) + ": " + Sessions.TextOf(one.State, one.Quiet), () => { if (link != null) Visit(link); });
+        }
+    }
+
+    void FillChecks(ToolStripMenuItem checks)
+    {
+        foreach (var one in Errands.Agains)
+        {
+            if (one == Again.Move) checks.DropDownItems.Add(new ToolStripSeparator());
+            Add(checks, one.TitleOf(), () => { if (Copy(one.DraftOf())) Speak(Local.Of("Copied: paste it with Ctrl+V", "Kopiert: mit Strg+V einfügen")); });
+        }
+        Add(checks, Local.Of("Move, 2: new chat with what I copied", "Umziehen, 2: neuer Chat mit dem Kopierten"), Move);
+        checks.DropDownItems.Add(new ToolStripSeparator());
+        Add(checks, Local.Of("Does Claude have trouble right now?", "Hat Claude gerade eine Störung?"), () => AskStatus(false));
+    }
+
+    static bool Copy(object what) { return Try(() => Clipboard.SetDataObject(what, true, 10, 100)); }
+    static string Copied()
+    {
+        string text = null;
+        Try(() => text = Native.Copied());
+        return (text ?? "").Trim();
+    }
+
+    new void Move()
+    {
+        var text = Copied();
+        // Still the request itself: Claude's answer was not copied yet.
+        if (text.Length == 0 || text == Again.Move.DraftOf()) Speak(Local.Of("First copy Claude's summary", "Erst Claudes Zusammenfassung kopieren"));
+        else AskClaude(text);
+    }
+
+    void FillCards(ToolStripMenuItem cards)
+    {
+        foreach (var one in Errands.Papers) Add(cards, one.TitleOf(), () => OpenPaper(one));
+        cards.DropDownItems.Add(new ToolStripSeparator());
+        Add(cards, Local.Of("Take over copied cards", "Kopierte Karten übernehmen"), TakeCards);
+        var count = Cards.Count;
+        if (count == 0) return;
+        Add(cards, Local.Of("Quiz me (" + count + " cards, 25 minutes)", "Abfragen (" + count + " Karten, 25 Minuten)"), Quiz);
+        Add(cards, Local.Of("Delete all cards …", "Alle Karten löschen …"), () =>
+        {
+            if (Ask(Local.Of("Delete all cards?", "Alle Karten löschen?") + " " + Local.Of("They cannot be brought back.", "Sie lassen sich nicht zurückholen."),
+                (Local.Of("Keep", "Behalten"), DialogResult.Cancel), (Local.Of("Delete", "Löschen"), DialogResult.Yes)) == DialogResult.Yes) Cards = new List<Card>();
+        });
+    }
+
+    static List<Card> Cards { get { return Card.From(Stored("cards")); } set { Store("cards", Card.Kept(value)); } }
+
+    /// <summary>The file goes to the clipboard, the task into a new chat; the person pastes and sends.</summary>
+    void OpenPaper(Paper one)
+    {
+        string file;
+        using (var box = new OpenFileDialog { Filter = "PDF|*.pdf" })
+        {
+            if (box.ShowDialog() != DialogResult.OK) return;
+            file = box.FileName;
+        }
+        if (!Copy(new DataObject(DataFormats.FileDrop, new[] { file }))) return;
+        Visit(Drafts.LinkOf(one.DraftOf()));
+        Speak(Local.Of("Paste the PDF with Ctrl+V, then send", "PDF mit Strg+V einfügen, dann senden"));
+    }
+
+    void TakeCards()
+    {
+        var old = Cards;
+        var all = Card.Join(old, Card.Read(Copied()));
+        Cards = all;
+        var more = all.Count - old.Count;
+        Speak(more == 0 ? Local.Of("No new cards in what you copied", "Keine neuen Karten kopiert") : Local.Of(more + " new cards!", more == 1 ? "1 neue Karte!" : more + " neue Karten!"));
+    }
+
+    void Quiz()
+    {
+        if (isQuizzing) return;
+        isQuizzing = true;
+        var round = new Round(Cards);
+        var isOwn = !IsStudying;
+        try
+        {
+            if (isOwn) SetFocus(Clock + 25 * 60);
+            var stop = (Local.Of("Stop", "Aufhören"), DialogResult.Cancel);
+            while (IsStudying && round.Ahead.Count > 0)
+            {
+                var one = round.Ahead[0];
+                if (Ask(one.Front + "\n\n" + Local.Of(round.Right + " of " + round.Count + " known", round.Right + " von " + round.Count + " gewusst"),
+                    (Local.Of("Show the answer", "Antwort zeigen"), DialogResult.Yes), stop) != DialogResult.Yes) break;
+                var choice = Ask(one.Front + "\n\n" + one.Back, (Local.Of("I knew it", "Gewusst"), DialogResult.Yes), (Local.Of("Again later", "Nochmal"), DialogResult.No), stop);
+                if (choice != DialogResult.Yes && choice != DialogResult.No) break;
+                var now = round.Answer(choice == DialogResult.Yes);
+                Cards = Cards.Select(it => it.Front == now.Front ? now : it).ToList();
+            }
+        }
+        finally { isQuizzing = false; }
+        if (isOwn && IsStudying) SetFocus(0);
+        if (round.Ahead.Count == 0) brain.React(Mood.Cheer, 5, Now);
+        Speak(Local.Of(round.Right + " of " + round.Count + " known!", round.Right + " von " + round.Count + " gewusst!"));
+    }
+
+    void FillMarks(ToolStripMenuItem marks)
+    {
+        var all = Bookmark.From(Stored("bookmarks"));
+        var here = sight == null ? null : Bookmark.LinkOf(sight.Page);
+        var title = here == null ? "" : sight.Title;
+        var isKept = all.Any(one => one.Link == here);
+        var add = Add(marks, Local.Of("Remember this chat", "Diesen Chat merken"), () =>
+        {
+            KeepMarks(all.Where(one => one.Link != here).Concat(isKept ? new Bookmark[0] : new[] { new Bookmark { Link = here, Name = Bookmark.NameOf(title, DateTime.Now) } }));
+            Speak(isKept ? Local.Of("Removed", "Entfernt") : Local.Of("Remembered!", "Gemerkt!"));
+        });
+        add.Checked = isKept;
+        add.Enabled = here != null;
+        if (all.Count == 0) return;
+        marks.DropDownItems.Add(new ToolStripSeparator());
+        foreach (var one in all) Add(marks, Plain(one.Name), () => Visit(one.Link));
+        marks.DropDownItems.Add(new ToolStripSeparator());
+        var away = (ToolStripMenuItem)marks.DropDownItems.Add(Local.Of("Remove", "Entfernen"), null, null);
+        foreach (var one in all) Add(away, Plain(one.Name), () => KeepMarks(all.Where(it => it != one)));
+    }
+
+    static void KeepMarks(IEnumerable<Bookmark> all) { Store("bookmarks", Bookmark.Kept(all)); }
+
+    /// <summary>In a menu a single one would underline the next letter.</summary>
+    static string Plain(string text) { return text.Replace("&", "&&"); }
+
+    static void Visit(string link) { Try(() => Native.Visit(link)); }
+
+    protected override void WndProc(ref Message m)
+    {
+        // Control, Alt and C, wherever the person is.
+        if (m.Msg == 0x0312) OfferToAsk(); else base.WndProc(ref m);
+    }
+
+    /// <summary>At the pointer: what to do with the marked text. Another program may take a moment to tell it.</summary>
+    async void OfferToAsk()
+    {
+        if (asking.Visible) return;
+        askedIn = Native.GetForegroundWindow();
+        string marked = null;
+        try { marked = await Task.Run(() => Looker.Marked()); }
+        catch (Exception e) { Note(e); }
+        var text = marked;
+        if (text == null) Try(() => text = Native.Copied());
+        text = (text ?? "").Trim();
+        var old = asking.Items.Cast<ToolStripItem>().ToList();
+        asking.Items.Clear();
+        foreach (var one in old) one.Dispose();
+        asking.Items.Add(text.Length == 0 ? Local.Of("Mark or copy a text first", "Erst einen Text markieren oder kopieren")
+            : (marked == null ? Local.Of("Copied: ", "Kopiert: ") : Local.Of("Marked: ", "Markiert: ")) + Plain(Short(Regex.Replace(text, @"\s+", " "), 40))).Enabled = false;
+        if (text.Length > 0)
+        {
+            asking.Items.Add(new ToolStripSeparator());
+            foreach (var one in Drafts.All) asking.Items.Add(one.TitleOf(), null, (s, e) => AskClaude(one.DraftOf(text)));
+            if (IsOn(Kit.Voice)) asking.Items.Add(Kit.Voice.TitleOf(), null, (s, e) => Read(text));
+        }
+        // Else the menu would not close by a click elsewhere.
+        Native.SetForegroundWindow(Handle);
+        asking.Show(Cursor.Position);
+    }
+
+    void AskClaude(string draft)
+    {
+        var link = Drafts.LinkOf(draft);
+        if (link == null)
+        {
+            if (!Try(() => Clipboard.SetDataObject(draft, true, 10, 100))) return;
+            Speak(Local.Of("Too long: paste it with Ctrl+V", "Zu lang: mit Strg+V einfügen"));
+        }
+        Visit(link ?? Drafts.Empty);
     }
 
     void FillPets(ToolStripMenuItem pets)
@@ -1276,8 +1972,6 @@ sealed class Figure : Pane
 
     static string Short(string text, int most) { return text.Length <= most ? text : text.Substring(0, most) + "…"; }
 
-    void Grey(string text) { tray.ContextMenuStrip.Items.Add(text).Enabled = false; }
-
     void Wear(Costume one)
     {
         before = null;
@@ -1369,7 +2063,8 @@ sealed class Figure : Pane
                 Say(Local.Of("You already have the latest version (", "Du hast schon die neueste Version (") + mine + ").");
                 return;
             }
-            var choice = Ask("Clawd " + found.Version + Local.Of(" is here. You have ", " ist da. Du hast ") + mine + ".");
+            var choice = Ask("Clawd " + found.Version + Local.Of(" is here. You have ", " ist da. Du hast ") + mine + ".", (Local.Of("Update now", "Jetzt aktualisieren"), DialogResult.Yes),
+                (Local.Of("View on GitHub", "Auf GitHub ansehen"), DialogResult.No), (Local.Of("Later", "Später"), DialogResult.Cancel));
             if (choice == DialogResult.No) OpenPage();
             if (choice != DialogResult.Yes) return;
             if (IsInTemp)
@@ -1395,7 +2090,9 @@ sealed class Figure : Pane
 
     static void OpenPage() { Try(() => Process.Start(new ProcessStartInfo(Updater.Page) { UseShellExecute = true })); }
 
-    static DialogResult Ask(string text)
+    /// <summary>The first choice is the one for the Enter key, Cancel the one for Escape.</summary>
+    static DialogResult Ask(string text, params (string, DialogResult)[] choices) { return Ask(text, new System.Windows.Forms.Control[0], choices); }
+    static DialogResult Ask(string text, System.Windows.Forms.Control[] fields, params (string, DialogResult)[] choices)
     {
         using (var box = new Form
         {
@@ -1406,16 +2103,15 @@ sealed class Figure : Pane
         {
             var rows = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true };
             var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 14, 0, 0) };
-            rows.Controls.Add(new Label { Text = text, AutoSize = true });
-            Func<string, DialogResult, Button> add = (name, result) =>
+            rows.Controls.Add(new Label { Text = text, AutoSize = true, MaximumSize = new Size(480, 0), UseMnemonic = false });
+            foreach (var one in fields) rows.Controls.Add(one);
+            foreach (var choice in choices)
             {
-                var one = new Button { Text = name, DialogResult = result, AutoSize = true };
+                var one = new Button { Text = choice.Item1, DialogResult = choice.Item2, AutoSize = true };
                 buttons.Controls.Add(one);
-                return one;
-            };
-            box.AcceptButton = add(Local.Of("Update now", "Jetzt aktualisieren"), DialogResult.Yes);
-            add(Local.Of("View on GitHub", "Auf GitHub ansehen"), DialogResult.No);
-            box.CancelButton = add(Local.Of("Later", "Später"), DialogResult.Cancel);
+                if (box.AcceptButton == null) box.AcceptButton = one;
+                if (choice.Item2 == DialogResult.Cancel) box.CancelButton = one;
+            }
             rows.Controls.Add(buttons);
             box.Controls.Add(rows);
             return box.ShowDialog();
@@ -1570,6 +2266,42 @@ static class Native
         try { page.get_accName(0); }
         catch (Exception) { } // Asking is what counts, not the answer.
     }
+
+    static System.Speech.Synthesis.SpeechSynthesizer mouth;
+    public static bool IsReading { get { return mouth != null && mouth.State == System.Speech.Synthesis.SynthesizerState.Speaking; } }
+    public static void Hush() { if (mouth != null) mouth.SpeakAsyncCancelAll(); }
+
+    /// <summary>Aloud, with a voice of that language if this computer has one.</summary>
+    public static void Read(string text, bool? isGerman)
+    {
+        Hush();
+        mouth = mouth ?? new System.Speech.Synthesis.SpeechSynthesizer();
+        if (isGerman != null)
+        {
+            var wanted = isGerman.Value ? "de" : "en";
+            var voice = mouth.GetInstalledVoices().FirstOrDefault(one => one.Enabled && one.VoiceInfo.Culture.TwoLetterISOLanguageName == wanted);
+            if (voice != null) mouth.SelectVoice(voice.VoiceInfo.Name);
+        }
+        mouth.SpeakAsync(text);
+    }
+
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window, int id, uint with, uint key);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window, int id);
+
+    /// <summary>Control, Alt and C for him, or given back.</summary>
+    public static void TakeKey(IntPtr window, bool isOn) { if (isOn) RegisterHotKey(window, 1, 0x4003, 0x43); else UnregisterHotKey(window, 1); }
+
+    /// <summary>What was copied last, but not what a password manager put there.</summary>
+    public static string Copied()
+    {
+        var all = Clipboard.GetDataObject();
+        return all == null || all.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing") ? null : all.GetData(DataFormats.UnicodeText) as string;
+    }
+
+    /// <summary>One of Claude's own addresses.</summary>
+    /// <summary>Its folder, with the file picked out.</summary>
+    public static void ShowFile(string path) { using (Process.Start("explorer.exe", "/select,\"" + path.Replace('/', '\\') + "\"")) { } }
+    public static void Visit(string link) { using (Process.Start(new ProcessStartInfo(link) { UseShellExecute = true })) { } }
 
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
 

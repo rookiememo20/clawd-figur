@@ -36,7 +36,7 @@ public sealed class Looker
     }
 
     /// <summary>What the last looks came to, for a report by the person. No names of chats.</summary>
-    public string LastError = "-", LastSearch = "-", LastUsage = "-";
+    public string LastError = "-", LastSearch = "-", LastFields = "-", LastUsage = "-";
 
     /// <summary>Null when the page could not be read this time.</summary>
     public Sight Look(IntPtr handle, double scale)
@@ -65,7 +65,7 @@ public sealed class Looker
         }
     }
 
-    /// <summary>The largest web page in the window, the app's own frame (a file) last.</summary>
+    /// <summary>The chat's web page in the window; a preview and the app's own frame can be pages of their own.</summary>
     AutomationElement FindArea(IntPtr handle)
     {
         var views = Native.WebViews(handle);
@@ -74,34 +74,28 @@ public sealed class Looker
         foreach (var view in views.Concat(new[] { handle }))
             if (awake.Add(view)) Native.Wake(view);
 
-        AutomationElement best = null;
-        double bestSize = 0;
+        var shown = new Dictionary<WebPage, AutomationElement>();
         var pages = new List<string>();
         foreach (var view in views.Concat(new[] { handle }))
         {
             // The window as a whole only where its web views show nothing.
-            if (view == handle && best != null) break;
+            if (view == handle && shown.Count > 0) break;
             foreach (AutomationElement one in AutomationElement.FromHandle(view)
                 .FindAll(TreeScope.Subtree, Type(ControlType.Document)))
             {
                 var box = one.Current.BoundingRectangle;
                 var address = AddressOf(one);
-                var isContent = address != null && address.Scheme != "file";
-                var size = box.IsEmpty || one.Current.IsOffscreen ? 0 : box.Width * box.Height;
                 pages.Add((address == null ? "?" : address.Scheme + ":" + address.Host + "/" + First(address.AbsolutePath))
                     + " " + (box.IsEmpty ? "leer" : (int)box.Width + "x" + (int)box.Height)
                     + (one.Current.IsOffscreen ? " verdeckt" : ""));
-                if (size == 0) continue;
-                if (isContent) size += 1e12;
-                // A preview can be larger than the chat it belongs to.
-                if (isContent && (address.Host == "claude.ai" || address.Host.EndsWith(".claude.ai"))) size += 1e13;
-                if (size <= bestSize) continue;
-                bestSize = size;
-                best = one;
+                if (box.IsEmpty || box.Width * box.Height == 0 || one.Current.IsOffscreen) continue;
+                shown.Add(new WebPage { Address = address, Left = box.Left, Top = box.Top, Right = box.Right, Bottom = box.Bottom }, one);
             }
         }
         LastSearch = views.Count + Local.Of(" views; pages: ", " Ansichten; Seiten: ") + (pages.Count == 0 ? Local.Of("none", "keine") : string.Join(", ", pages.Take(8)));
-        return best;
+        var main = WebPage.Main(shown.Keys.ToList());
+        if (main != null) LastSearch += Local.Of("; chosen: ", "; gewählt: ") + (main.Address == null ? "?" : main.Address.Host + "/" + First(main.Address.AbsolutePath));
+        return main == null ? null : shown[main];
     }
 
     public static string First(string path) { return path.Trim('/').Split('/')[0]; }
@@ -113,6 +107,16 @@ public sealed class Looker
         return Uri.TryCreate(value, UriKind.Absolute, out address) ? address : null;
     }
 
+    /// <summary>The fields in pages within this one that are no chat. By what holds them, not by place: the chat scrolls such pages under its box.</summary>
+    static List<Control> Foreign(AutomationElement area)
+    {
+        return area.FindAll(TreeScope.Descendants, Type(ControlType.Document)).Cast<AutomationElement>()
+            .Where(one => { var address = AddressOf(one); return address != null && !new WebPage { Address = address }.IsChat; })
+            .SelectMany(one => one.FindAll(TreeScope.Descendants, Type(ControlType.Edit)).Cast<AutomationElement>())
+            .Where(one => !one.Current.BoundingRectangle.IsEmpty)
+            .Select(one => { var box = one.Current.BoundingRectangle; return new Control { Left = box.Left, Top = box.Top, Right = box.Right, Bottom = box.Bottom }; }).ToList();
+    }
+
     static string PageOf(AutomationElement area)
     {
         var address = AddressOf(area);
@@ -122,6 +126,7 @@ public sealed class Looker
     Sight Read(AutomationElement area, double scale)
     {
         var sight = new Sight { Page = PageOf(area) };
+        if (Bookmark.LinkOf(sight.Page) != null) sight.Title = area.Current.Name ?? "";
 
         var request = new CacheRequest { TreeScope = TreeScope.Element };
         request.Add(AutomationElement.NameProperty);
@@ -152,7 +157,10 @@ public sealed class Looker
         if (ring != null) { sight.Used = Words.Used(ring); sight.Limit = Words.LimitOf(ring); }
         var shapes = names.Select(Words.UsageShape).Where(one => one != null).Distinct().Take(4).ToList();
         LastUsage = shapes.Count == 0 ? "-" : string.Join(" | ", shapes);
-        var composer = Composer.Find(fields, buttons, scale);
+        // A preview inside the chat's page brings fields of its own.
+        var foreign = Foreign(area);
+        LastFields = fields.Count + Local.Of(" fields, in previews: ", " Felder, in Vorschauen: ") + foreign.Count;
+        var composer = Composer.Find(fields.Where(one => !foreign.Any(it => it.Left == one.Left && it.Top == one.Top && it.Right == one.Right && it.Bottom == one.Bottom)), buttons, scale);
         var field = composer == null ? null : composer.Field;
 
         // Chats in the sidebar can be named like these buttons.
@@ -188,6 +196,17 @@ public sealed class Looker
         sight.IsCompacting = isCompacting;
         sight.Used = sight.Used ?? used;
         return sight;
+    }
+
+    /// <summary>The text marked in the program in front, where that tells it; else null.</summary>
+    public static string Marked()
+    {
+        object found;
+        var one = AutomationElement.FocusedElement;
+        if (one == null || one.Current.IsPassword || !one.TryGetCurrentPattern(TextPattern.Pattern, out found)) return null;
+        var parts = ((TextPattern)found).GetSelection();
+        var text = parts.Length == 0 ? "" : parts[0].GetText(14000);
+        return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
     /// <summary>Where the things on the desktop lie, not what they are.</summary>

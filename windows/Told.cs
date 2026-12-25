@@ -31,12 +31,19 @@ public sealed class Told
         [DataMember(Name = "isHis", IsRequired = true)] public bool IsHis { get; set; }
         [DataMember(Name = "isGone")] public bool IsGone { get; set; }
         [DataMember(Name = "isAsking")] public bool IsAsking { get; set; }
+        [DataMember(Name = "isBusy")] public bool IsBusy { get; set; }
+        [DataMember(Name = "context")] public int? Context { get; set; }
+        [DataMember(Name = "folder")] public string Folder { get; set; }
+        [DataMember(Name = "files")] public List<string> Files { get; set; }
+        [DataMember(Name = "made")] public int Made { get; set; }
+        [DataMember(Name = "active")] public double Active { get; set; }
         [DataMember(Name = "mood")] public string Mood { get; set; }
         [DataMember(Name = "words")] public string Words { get; set; }
         [DataMember(Name = "helpers")] public List<Helper_> Helpers { get; set; }
         [DataMember(Name = "used")] public int? Used { get; set; }
         [DataMember(Name = "limit")] public string Limit { get; set; }
         [DataMember(Name = "hours")] public Hours_ Hours { get; set; }
+        [DataMember(Name = "week")] public Hours_ Week { get; set; }
         [DataMember(Name = "tasks")] public int Tasks { get; set; }
         [DataMember(Name = "look")] public Look_ Look { get; set; }
         [DataMember(Name = "word")] public Word_ Word { get; set; }
@@ -61,7 +68,14 @@ public sealed class Told
 
     public double At;
     /// <summary>The mod has stepped back; he was sent away there; something asks the person.</summary>
-    public bool IsHis, IsGone, IsAsking;
+    public bool IsHis, IsGone, IsAsking, IsBusy;
+    /// <summary>How full the chat is in percent, and the folder it works in.</summary>
+    public int? Context;
+    public string Folder = "";
+    /// <summary>The last files made there, the newest first, how many of them in this turn, and the last sign of work.</summary>
+    public List<string> Files = new List<string>();
+    public int Made;
+    public double Active;
     public Mood Mood;
     public string Words = "";
     public List<Helper> Helpers = new List<Helper>();
@@ -70,6 +84,9 @@ public sealed class Told
     /// <summary>The five hours alone, and when they begin anew.</summary>
     public int? Hours;
     public double HoursEnd;
+    /// <summary>The same for the week.</summary>
+    public int? Week;
+    public double WeekEnd;
     /// <summary>All tasks done in the Code tab, as the mod counts them.</summary>
     public int Tasks;
     /// <summary>A season or a pet to look at for a moment.</summary>
@@ -108,12 +125,15 @@ public sealed class Told
         var words = all.Words ?? "";
         return new Told
         {
-            At = all.At / 1000, IsHis = all.IsHis, IsGone = all.IsGone, IsAsking = all.IsAsking,
+            At = all.At / 1000, IsHis = all.IsHis, IsGone = all.IsGone, IsAsking = all.IsAsking, IsBusy = all.IsBusy,
+            Context = all.Context >= 0 && all.Context <= 100 ? all.Context : null, Folder = (all.Folder ?? "").Length > 40 ? all.Folder.Substring(0, 40) : all.Folder ?? "",
+            Files = (all.Files ?? new List<string>()).Where(one => one != null).Take(5).ToList(), Made = Math.Max(0, all.Made), Active = all.Active / 1000,
             Mood = Named<Mood>(all.Mood) ?? Mood.Idle, Words = words.Length > 60 ? words.Substring(0, 60) : words,
             Helpers = (all.Helpers ?? new List<Helper_>()).Where(one => one != null && one.Slot >= 0 && Named<Mood>(one.Mood) != null).Take(50)
                 .Select(one => new Helper { Slot = one.Slot, Mood = Named<Mood>(one.Mood).Value }).ToList(),
             Used = all.Used >= 0 && all.Used <= 100 ? all.Used : null, Limit = all.Limit == "WEEK" || all.Limit == "" ? all.Limit : "5H",
             Hours = all.Hours != null && all.Hours.Used >= 0 && all.Hours.Used <= 100 ? all.Hours.Used : null, HoursEnd = all.Hours == null ? 0 : all.Hours.Ends / 1000,
+            Week = all.Week != null && all.Week.Used >= 0 && all.Week.Used <= 100 ? all.Week.Used : null, WeekEnd = all.Week == null ? 0 : all.Week.Ends / 1000,
             Tasks = Math.Min(Math.Max(0, all.Tasks), 1000000),
             Season = Named<Season>(look.Season), Part = Named<DayPart>(look.Part),
             Pet = look.Pet >= 0 && look.Pet <= 3 ? look.Pet : null, HasPumpkin = look.HasPumpkin == true,
@@ -124,37 +144,62 @@ public sealed class Told
     /// <summary>`folder` is the one the sessions are in. A file being written reads as null.</summary>
     public static Told Of(string folder, string session)
     {
+        try { return From(Read(Path.Combine(folder, session + ".json"))); }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>Claude's last answer there, as the mod keeps it to be read aloud; null for none.</summary>
+    public static string Answer(string folder, string session) { return Read(Path.Combine(folder, session + ".txt")); }
+
+    static string Read(string path)
+    {
         try
         {
-            var path = Path.Combine(folder, session + ".json");
             if (!File.Exists(path)) return null;
             using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             using (var reader = new StreamReader(file))
-                return From(reader.ReadToEnd());
+                return reader.ReadToEnd();
         }
         catch (Exception) { return null; }
     }
 
     /// <summary>
-    /// The five hours as any session last had them. Within one window they only
+    /// The session that had the five hours last, null where none knows them. Within one window they only
     /// grow, so the highest figure of the last window is the newest.
     /// </summary>
-    public static int? HoursIn(string folder, double now)
+    public static Dictionary<string, Told> All(string folder)
+    {
+        try
+        {
+            return !Directory.Exists(folder) ? new Dictionary<string, Told>() : Directory.GetFiles(folder, "local_*.json").Select(Path.GetFileNameWithoutExtension)
+                .Select(id => new { id, told = Of(folder, id) }).Where(one => one.told != null).ToDictionary(one => one.id, one => one.told);
+        }
+        catch (Exception) { return new Dictionary<string, Told>(); }
+    }
+    public static Told HoursIn(string folder, double now) { return Newest(folder, now, one => one.Hours, one => one.HoursEnd, 6 * 3600); }
+    public static Told WeekIn(string folder, double now) { return Newest(folder, now, it => it.Week, it => it.WeekEnd, 8 * 86400); }
+
+    static Told Newest(string folder, double now, Func<Told, int?> used, Func<Told, double> ends, double within)
     {
         try
         {
             if (!Directory.Exists(folder)) return null;
             var all = Directory.GetFiles(folder, "local_*.json").Select(path => Of(folder, Path.GetFileNameWithoutExtension(path)))
-                .Where(one => one != null && one.Hours != null && one.HoursEnd > now && one.HoursEnd < now + 6 * 3600).ToList();
-            return all.Count == 0 ? null : all.Where(one => one.HoursEnd > all.Max(other => other.HoursEnd) - 600).Max(one => one.Hours);
+                .Where(one => one != null && used(one) != null && ends(one) > now && ends(one) < now + within).ToList();
+            return all.Where(one => ends(one) > all.Max(other => ends(other)) - 600).OrderByDescending(used).FirstOrDefault();
         }
         catch (Exception) { return null; }
     }
 
-    /// <summary>Whether the five hours are to be shown instead: where they are known, unless the week is nearly gone.</summary>
-    public static bool IsHours(int? last, string limit, int? hours)
+    /// <summary>The five hours or the week, as chosen, but the other one where only that is used up.</summary>
+    public static (int? Used, string Limit) Shown(int? last, string limit, int? hours, int? week, bool isWeek)
     {
-        return hours != null && !(last != null && (limit == "5H" || (limit == "WEEK" && last >= 90 && last > hours)));
+        var h = limit == "5H" && last != null ? last : hours;
+        var w = limit == "WEEK" && last != null ? last : week;
+        var isOther = isWeek ? w == null || (h >= 100 && w < 100) : h == null || (w >= 100 && h < 100);
+        // Of the chosen one nothing is known: what there is.
+        if ((isWeek ? w : h) == null && last != null) return (last, limit);
+        return isWeek != isOther ? (w, "WEEK") : (h, "5H");
     }
 
     /// <summary>Sessions not heard of for days leave nothing behind.</summary>
@@ -163,7 +208,7 @@ public sealed class Told
         try
         {
             if (!Directory.Exists(folder)) return;
-            foreach (var path in Directory.GetFiles(folder, "local_*.json"))
+            foreach (var path in Directory.GetFiles(folder, "local_*.*").Where(one => one.EndsWith(".json") || one.EndsWith(".txt")))
                 if ((now - File.GetLastWriteTimeUtc(path)).TotalDays > 3) File.Delete(path);
         }
         catch (Exception) { }
@@ -181,13 +226,13 @@ public sealed class Claim
     public Claim(string path) { this.path = path; }
 
     /// <summary>Where Claude keeps nothing, there is no mod to tell.</summary>
-    public void Hold(bool isOut, Progress kept, double now)
+    public void Hold(bool isOut, Progress kept, IEnumerable<Kit> off, double now)
     {
         if (toldAt != null && wasOut == isOut && now - toldAt < Every && now >= toldAt) return;
         toldAt = now;
         wasOut = isOut;
-        Write(string.Format(CultureInfo.InvariantCulture, "{{\"at\":{0:0},\"isOut\":{1},\"tasks\":{2},\"days\":{3},\"last\":{4},\"best\":{5}}}",
-            now * 1000, isOut ? "true" : "false", kept.Tasks, kept.Days, kept.Last, kept.Best));
+        Write(string.Format(CultureInfo.InvariantCulture, "{{\"at\":{0:0},\"isOut\":{1},\"tasks\":{2},\"days\":{3},\"last\":{4},\"best\":{5},\"isGerman\":{6},\"off\":[{7}]}}",
+            now * 1000, isOut ? "true" : "false", kept.Tasks, kept.Days, kept.Last, kept.Best, Local.IsGerman ? "true" : "false", string.Join(",", off.Select(one => "\"" + one.ToString().ToLowerInvariant() + "\""))));
     }
 
     /// <summary>Said, not only taken away: a missing file could be one just being written.</summary>

@@ -3,11 +3,31 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>A control and its place, in screen pixels.</summary>
-public sealed class Control
+public class Control
 {
     public string Name = "";
     public double Left, Top, Right, Bottom;
     public double Width { get { return Right - Left; } }
+}
+
+/// <summary>A web page in the window. A preview beside the chat is one of its own, and can be the larger one.</summary>
+public sealed class WebPage : Control
+{
+    public Uri Address;
+    bool IsContent { get { return Address != null && Address.Scheme != "file"; } }
+    bool IsClaude { get { return IsContent && (Address.Host == "claude.ai" || Address.Host.EndsWith(".claude.ai")); } }
+    public bool IsChat { get { return IsClaude && (Words.IsChat(Address.AbsolutePath) || Words.IsCode(Address.AbsolutePath)); } }
+
+    bool Covers(WebPage one) { return Left <= one.Left + 2 && Top <= one.Top + 2 && Right >= one.Right - 2 && Bottom >= one.Bottom - 2; }
+
+    /// <summary>The chat, unless another page hides all of it; without one the largest, Claude's own first.</summary>
+    public static WebPage Main(IList<WebPage> pages)
+    {
+        var all = pages.OrderByDescending(one => one.IsClaude).ThenByDescending(one => one.IsContent)
+            .ThenByDescending(one => one.Width * (one.Bottom - one.Top)).ToList();
+        var chat = all.FirstOrDefault(one => one.IsChat);
+        return chat == null || all[0].Covers(chat) ? all.FirstOrDefault() : chat;
+    }
 }
 
 /// <summary>
@@ -29,9 +49,11 @@ public sealed class Composer
         var all = fields.Where(one => one.Width > 200 * scale).OrderByDescending(one => one.Bottom)
             .Select(one => Around(one, buttons, scale)).ToList();
         var open = all.Where(one => one.Buttons.Any(button => Words.IsSend(button.Name))).ToList();
+        // Of two beside each other the chat's is the left one, however low a panel's is.
         var found = open.FirstOrDefault() ?? all.FirstOrDefault();
+        if (found != null) found = open.Where(one => one.Right < found.Field.Left).OrderBy(one => one.Field.Left).FirstOrDefault() ?? found;
         if (found != null)
-            found.Side = open.Skip(1).Select(one => new Control
+            found.Side = open.Where(one => one != found).Select(one => new Control
             {
                 Left = one.Field.Left - 10 * scale, Right = one.Right + 10 * scale,
                 Top = one.Field.Top - 10 * scale, Bottom = one.Field.Bottom + 10 * scale,

@@ -21,6 +21,8 @@ public sealed class Peek
 
     public double? Since { get; private set; }
     public News What { get; private set; }
+    /// <summary>How Claude's answer begins, or what it asks.</summary>
+    public string Words = "";
     bool isTrial;
     readonly Dictionary<News, double> last = new Dictionary<News, double>();
     double looked;
@@ -72,7 +74,7 @@ public sealed class Peek
         return counts.Asked > was.Asked ? News.Asks : counts.Failed > was.Failed ? News.Failed : counts.Done > was.Done ? News.Done : (News?)null;
     }
 
-    public void Call(News news, double now, bool asTrial = false)
+    public void Call(News news, double now, bool asTrial = false, string words = "")
     {
         double told;
         if (!asTrial && (!IsBehind || (last.TryGetValue(news, out told) && now - told < news.Again()))) return;
@@ -80,6 +82,7 @@ public sealed class Peek
         if (Since != null && news <= What) return;
         Since = Since == null ? now : now - Slide;
         What = news;
+        Words = words;
         isTrial = asTrial;
         if (!asTrial) last[news] = now;
     }
@@ -135,11 +138,28 @@ public sealed class Peek
     }
 
     public void Leave() { Since = null; isTrial = false; }
+
+    /// <summary>In lines of at most so many signs.</summary>
+    public static string Wrapped(string text, int most)
+    {
+        var lines = new List<string> { "" };
+        foreach (var word in text.Split(new[] { ' ', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries))
+            for (var rest = word; rest.Length > 0;)
+            {
+                var part = rest.Length > most ? rest.Substring(0, most) : rest;
+                rest = rest.Substring(part.Length);
+                var last = lines[lines.Count - 1];
+                if (last.Length == 0) lines[lines.Count - 1] = part;
+                else if (last.Length + 1 + part.Length <= most) lines[lines.Count - 1] = last + " " + part;
+                else lines.Add(part);
+            }
+        return string.Join("\n", lines);
+    }
 }
 
 /// <summary>
-/// A note the mod in the Code tab leaves as there is news: an empty errand,
-/// only its time counts. A minimized window cannot be read, this can.
+/// A note the mod in the Code tab leaves as there is news: its time, and under
+/// it how the answer begins or what is asked. A minimized window cannot be read, this can.
 /// </summary>
 public sealed class Note
 {
@@ -154,6 +174,25 @@ public sealed class Note
         {
             try { return File.Exists(at) ? File.GetLastWriteTimeUtc(at) : (DateTime?)null; }
             catch (Exception) { return known; }
+        }
+    }
+
+    /// <summary>What stands under the time.</summary>
+    public string Words
+    {
+        get
+        {
+            try
+            {
+                using (var file = new FileStream(at, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var reader = new StreamReader(file))
+                {
+                    reader.ReadLine();
+                    var text = reader.ReadToEnd().Trim();
+                    return text.Length > 160 ? text.Substring(0, 160) : text;
+                }
+            }
+            catch (Exception) { return ""; }
         }
     }
 

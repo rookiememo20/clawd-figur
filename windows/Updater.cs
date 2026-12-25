@@ -48,6 +48,8 @@ public sealed class Updater
     /// <summary>Downloads, checks and puts in place. The program runs on until it is started again.</summary>
     public void Install(string exe, string mod) { Place(Get(Root + "Clawd-Windows.zip"), exe, mod); }
 
+    public static string Read(string address) { return System.Text.Encoding.UTF8.GetString(Get(address)); }
+
     static byte[] Get(string address)
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;

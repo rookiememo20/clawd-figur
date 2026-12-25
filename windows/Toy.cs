@@ -188,6 +188,10 @@ public sealed class Toy
         lastAt = at;
     }
 
+    /// <summary>Pressed and not moved: held for a while it is meant for his menu.</summary>
+    public bool IsPressed { get { return isGrabbed && !isMoved && !hasCookie; } }
+    public void LetBe() { isGrabbed = false; }
+
     public void Press(Spot at, Mood mood)
     {
         if (Ball != null) return;

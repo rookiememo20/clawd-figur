@@ -33,6 +33,18 @@ public static class Newspaper
             default: return Local.Of("Claude is done!", "Claude ist fertig!");
         }
     }
+
+    /// <summary>What came while nobody was to be disturbed, in one line; null for nothing.</summary>
+    public static string Summary(IList<News> all)
+    {
+        int done = all.Count(one => one == News.Done), failed = all.Count(one => one == News.Failed);
+        var parts = new List<string>();
+        if (done > 0) parts.Add(done + Local.Of("× done", "× fertig"));
+        if (failed > 0) parts.Add(failed + Local.Of("× failed", "× Fehler"));
+        var limit = all.Where(one => one == News.Nearly || one == News.Spent || one == News.Fresh).Cast<News?>().LastOrDefault();
+        if (limit != null) parts.Add(limit == News.Nearly ? Local.Of("limit low", "Limit knapp") : limit == News.Spent ? Local.Of("limit used up", "Limit leer") : Local.Of("limit fresh", "Limit frisch"));
+        return parts.Count == 0 ? null : Local.Of("Break! ", "Pause! ") + string.Join(", ", parts);
+    }
 }
 
 /// <summary>How often each thing happened up to now.</summary>

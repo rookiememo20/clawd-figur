@@ -29,6 +29,9 @@ public sealed class Pace
         return ++ticket;
     }
 
+    /// <summary>The second look right after the first: something is not sure yet.</summary>
+    public void Hurry() { next = 0; }
+
     /// <summary>False for a look already given up: what it saw is old.</summary>
     public bool Finish(int which, double now)
     {

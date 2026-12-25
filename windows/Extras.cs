@@ -5,7 +5,7 @@ using System.Linq;
 public enum Season { Winter, Spring, Summer, Autumn }
 public enum DayPart { Morning, Day, Night }
 /// <summary>What stands on the ground beside him.</summary>
-public enum Thing { Pet, Gift, Pumpkin }
+public enum Thing { Pet, Paper, Gift, Pumpkin }
 
 /// <summary>What is in his present of the day.</summary>
 public enum Accessory { PartyHat, Sunglasses, Scarf, Bow, Moustache, Flower, PropellerCap, Monocle }
@@ -19,6 +19,8 @@ public sealed class Extras
     /// <summary>1 an egg, 2 a chick, 3 a bird; 0 none yet.</summary>
     public int Pet;
     public bool HasGift, HasPumpkin;
+    /// <summary>Something to click: a file that was made, or the next task.</summary>
+    public bool HasPaper;
     /// <summary>Music plays on this computer.</summary>
     public bool HasMusic;
     public Accessory? Worn;
@@ -34,9 +36,11 @@ public sealed class Extras
         {
             var all = new List<Thing>();
             if (Pet > 0) all.Add(Thing.Pet);
+            if (HasPaper) all.Add(Thing.Paper);
             if (HasGift) all.Add(Thing.Gift);
             if (HasPumpkin) all.Add(Thing.Pumpkin);
-            return all;
+            // There is room for three.
+            return all.Take(3).ToList();
         }
     }
 
@@ -229,6 +233,14 @@ public static partial class Scene
             {
                 R(0, 17, 7, 5, Red), R(0, 16, 7, 2, 0xff7a80), R(3, 16, 1, 6, Yellow), R(1, 14, 2, 2, Yellow), R(4, 14, 2, 2, Yellow),
             }, t < 6 ? t % 2 : 0, t < 6 && t % 3 == 1 ? -1 : 0));
+            return all;
+        }
+        if (thing == Thing.Paper)
+        {
+            all.AddRange(Shift(new[]
+            {
+                R(0, 12, 7, 10, White), R(5, 12, 2, 2, Smoke), R(1, 15, 5, 1, Blue), R(1, 17, 5, 1, Slate), R(1, 19, 3, 1, Slate),
+            }, 0, tick / 6 % 2 == 0 ? 0 : -1));
             return all;
         }
         if (thing == Thing.Pumpkin)

@@ -13,6 +13,8 @@ public sealed class Sight
     /// <summary>Which limit it is: "5H", "WEEK", or nothing where the page does not say.</summary>
     public string Limit = "5H";
     public string Page;
+    /// <summary>The page's title, read only where it can be bookmarked.</summary>
+    public string Title = "";
     /// <summary>The names of the buttons at the message box, to tell what was missed.</summary>
     public List<string> Nearby = new List<string>();
     /// <summary>The message box's top right corner, in screen pixels.</summary>
@@ -80,6 +82,12 @@ public sealed class Brain
     bool hasFailed, hadError, isSpent, hasMusic;
     bool isBusy;
     public bool IsBusy { get { return isBusy; } }
+    /// <summary>Whether this answer was seen from its start, and nothing held it up.</summary>
+    bool isWhole, hasSeenRest;
+    /// <summary>How long the answer took that ended with the last look.</summary>
+    public double? Took { get; private set; }
+    /// <summary>For how long Claude has been at this answer, as far as that is known.</summary>
+    public double? BusyFor(double now) { return isBusy && isWhole && now - lastWork < 5 ? now - busySince : (double?)null; }
     double lastWork, quietSince, reactionUntil, busySince, danceUntil;
     double? poseUntil;
     string page;
@@ -123,10 +131,11 @@ public sealed class Brain
     /// <summary>Where the mod tells of the session, it also counts and reacts.</summary>
     public void See(Sight sight, double now, bool isTold = false)
     {
+        Took = null;
         // Leaving a running chat for another is not the end of its answer.
         if (sight.Page != page)
         {
-            if (page != null && page != "/new" && page != "/") isBusy = false;
+            if (page != null && page != "/new" && page != "/") isBusy = hasSeenRest = false;
             // Nor is an error that stood there before a new fright.
             if (page != null && page != "/new" && page != "/") hadError = sight.HasError;
             page = sight.Page;
@@ -140,10 +149,14 @@ public sealed class Brain
             {
                 hasFailed = false;
                 busySince = now;
+                isWhole = hasSeenRest;
             }
             isBusy = true;
             lastWork = quietSince = now;
         }
+        // Waiting for the person is not Claude's time.
+        if (seen == Mood.Wave) isWhole = false;
+        if (seen == Mood.Idle) hasSeenRest = true;
         isSpent = sight.IsSpent;
         // An answer cut off by the limit is nothing to cheer.
         if (isSpent) hasFailed = true;
@@ -160,6 +173,8 @@ public sealed class Brain
             if (now - lastWork < DoneAfter) seen = Mood.Work;
             else
             {
+                // Not looked at for a while, nobody knows when it ended.
+                if (isWhole && !hasFailed && now - lastWork < 5) Took = lastWork - busySince;
                 isBusy = false;
                 quietSince = now;
                 if (!hasFailed && !isTold)
@@ -442,7 +457,8 @@ public static class Words
         return text.Length < 250 && Matches(@"^(compacting( (our|the|this))?( (conversation|session|chat))?( so we can keep chatting)?|komprimiere|wir komprimieren unsere unterhaltung, damit wir weiterchatten können|(sitzung|chat|unterhaltung) wird komprimiert) ?(…|\.\.\.)$|" + Tongues.Compact, text);
     }
 
-    public static bool IsCode(string page) { return Matches("^/(epitaxy|code)(/|$)", page); }
+    /// <summary>An artifact lies under the same address, but is no session.</summary>
+    public static bool IsCode(string page) { return Matches("^/(epitaxy|code)(/(?!artifacts?(/|$))|$)", page); }
 
     /// <summary>The id of the session in front, where it runs on this computer.</summary>
     public static string SessionOf(string page)
