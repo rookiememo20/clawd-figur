@@ -45,7 +45,7 @@ Er lernt nacheinander etwas Neues. Dafür brauchst du kein weiteres Update: Ab s
 | Ihn mit dem Jetpack werfen, ab Level 20 (Mac- und Windows-App) | zündet es und fliegt direkt zurück an seinen Platz | 23. Januar |
 | Ihn eine Weile in Ruhe lassen (Mac- und Windows-App) | baut im Winter einen Schneemann, im Frühling pflanzt er eine Blume, im Sommer baut er eine Sandburg und im Herbst einen Laubhaufen | 26. Dezember |
 | Zeit mit Claude verbringen (Mac- und Windows-App) | zählt die Stunden im Chat und in Code, zeigt sie in seinem Menü und sagt dir runde Zahlen wie 100 oder 300 | 31. Dezember |
-| Haustier an der Leine (Mac- und Windows-App) | kommt mit, wenn du ihn trägst oder wirfst; in seinem Menü unter **Haustier** kannst du es auch weglassen | 3. Januar |
+| Haustier an der Leine (Mac- und Windows-App) | kommt mit, wenn du ihn trägst oder wirfst; in seinem Menü unter **Aussehen**, **Haustier** kannst du es auch weglassen | 3. Januar |
 | Musik hören | setzt Kopfhörer auf und tanzt; arbeitet Claude, arbeitet er damit weiter | 12. Januar |
 | **Foto machen** wählen (Mac- und Windows-App) | du bekommst ein Bild von ihm im Ordner Bilder/Clawd | 20. Januar |
 
@@ -53,15 +53,47 @@ Ab 25. Dezember kennt er die Jahreszeiten, mit Schnee im Winter, und ab 17. Janu
 
 **Ab 28. Dezember sagt er dir Bescheid, wenn Claude fertig ist oder dich braucht.** Bist du gerade in einem anderen Programm, guckt er mit der Mac-App oder der Windows-App schräg um den rechten Bildschirmrand und winkt, sobald Claude fertig ist. Er kommt auch, wenn Claude auf deine Antwort wartet, wenn etwas schiefging, wenn dein Nutzungslimit fast aufgebraucht ist und wenn es neu startet. Ein Klick auf ihn bringt dich zurück zu Claude. Für den Code-Tab brauchst du dazu auch die Mod. Einen Chat, der am Mac ganz von anderen Fenstern verdeckt oder minimiert ist, kann er nicht sehen. Ausschalten kannst du das in seinem Menü.
 
-**Seine Stunden zählt er ab Version 0.16.0**, also ab dem Tag, an dem du sie einspielst, nicht rückwirkend. Er zählt nur, solange Claude vorne ist, und macht nach fünf Minuten ohne Maus und Tastatur Pause. Welches Fluggerät er nimmt, wählst du in seinem Menü unter **Fliegen**.
+## Was dir hilft
 
-**Unter Windows bleibt er da, auch wenn du in einem anderen Programm arbeitest** (ab 0.15.1), solange du seinen Platz noch siehst, zum Beispiel auf dem zweiten Bildschirm. Soll er immer bleiben, schalte in seinem Menü **Immer da, auch über anderen Programmen** ein.
+Neu ab 0.20.1, in der Mac-App und in der Windows-App. **Halte ihn kurz gedrückt, dann öffnet sich ein Menü mit allem, was dir hilft**, auch mit den Schaltern dafür. Ein Rechtsklick öffnet weiter sein ganzes Menü. Alles davon kannst du in seinem Menü unter **Einstellungen**, **An und aus** einzeln ausschalten. Unter **Oben im Menü** wählst du, was gleich oben steht, der Rest liegt unter **Mehr**:
+
+| Was | Wie es geht |
+|---|---|
+| Wartezeit | Dauert eine Antwort länger, sagt er zum Beispiel „Meistens noch 3 Minuten“. Das lernt er aus deinen letzten Antworten |
+| Limit-Vorhersage | Reicht dein 5-Stunden-Limit bei dem Tempo nicht, sagt er dir, wann Schluss ist (mit der Mod) |
+| Akku | In seinem Menü unter **Einstellungen**, **Akku zeigt** wählst du **5 Stunden** oder **Woche**. Ist nur das andere Limit ganz leer, zeigt er das |
+| Tagesportion | Er teilt dein Wochenlimit auf die Tage auf: „Woche: heute noch 12 %, dann reicht sie bis Mittwoch“ (mit der Mod) |
+| Langer Chat | Jede Nachricht in einem langen Chat kostet mehr. Im Code-Tab sagt er einmal Bescheid (mit der Mod). Unter **Prüfen und umziehen** holst du dir eine Zusammenfassung und öffnest damit einen neuen Chat |
+| Alle Code-Chats | Im Menü steht, wie viele arbeiten, fertig sind oder auf dich warten. Ein Klick öffnet den Chat (mit der Mod) |
+| Aufgaben-Stapel | Schreib auf, was dir einfällt, während Claude arbeitet. Ist er fertig, steht ein Zettel neben Clawd: Ein Klick kopiert die nächste Aufgabe |
+| Ergebnis öffnen | Hat Claude im Code-Tab eine Datei geschrieben oder geschickt, öffnet ein Klick auf den Zettel sie. Die letzten stehen auch im Menü. Von Programmen und Skripten zeigt er nur den Ordner (mit der Mod) |
+| Abgaben | Prüfungen und Abgaben eintragen, im Menü steht „Mathe: noch 6 Tage“. Am Tag davor und am Tag selbst sagt er es einmal |
+| Hänger | Arbeitet ein Code-Chat und tut sich 12 Minuten nichts, sagt er es einmal (mit der Mod) |
+| Prüf das nochmal | **Rechnung prüfen**, **Code prüfen** oder **Fakten prüfen** kopiert dir die passende Nachfrage |
+| Störung | Zeigt Claude einen Fehler, sieht er auf Claudes Statusseite nach und sagt dir, wenn es nicht an dir liegt |
+| PDF und Lernkarten | PDF auswählen, im neuen Chat einfügen und senden. Claudes Karten kopieren, übernehmen, und Clawd fragt dich 25 Minuten ab |
+| Weitermachen | Er merkt sich den letzten Chat, in dem Claude gearbeitet hat. Ist dein Limit wieder frisch, hält er dir einen Zettel hin: Ein Klick öffnet genau diesen Chat |
+| Vorlesen | Liest dir kopierten oder markierten Text vor, im Code-Tab auch Claudes letzte Antwort (mit der Mod). Das macht dein Computer selbst, der Text geht nirgendwohin |
+| Vorsicht | Will Claude im Code-Tab etwas löschen, verwerfen, überschreiben oder hochladen, sagt er es dir bei der Frage dazu. Entscheiden musst du selbst, und alles erkennt er nicht (mit der Mod) |
+| Bilanz | Nach einer längeren Aufgabe im Code-Tab sagt er zum Beispiel „12 min, 2 Dateien, Tests grün, ca. 6 % Limit“ (mit der Mod) |
+| Größe | **Klein**, **Normal** oder **Groß**, im Halte-Menü oder unter **Aussehen** |
+| Lesezeichen | **Diesen Chat merken** in seinem Menü, ein Klick auf den Namen öffnet ihn wieder |
+| Markieren und fragen | Text in irgendeinem Programm markieren, am Mac Ctrl+Option+C und unter Windows Strg+Alt+C drücken und **Erklären**, **Zusammenfassen**, **Übersetzen** oder **Verbessern** wählen. Claude öffnet einen neuen Chat mit dem Text, abschicken musst du selbst |
+| Ruhe beim Lernen | Solange die Lernuhr läuft, meldet er sich nur, wenn Claude dich etwas fragt. Alles andere sagt er dir in der Pause |
+| Vorschau, ab 28. Dezember | Guckt er rein, siehst du beim Code-Tab den Anfang der Antwort oder die Frage (mit der Mod) |
+
+## Gut zu wissen
+
+**Seine Stunden zählt er ab Version 0.16.0**, also ab dem Tag, an dem du sie einspielst, nicht rückwirkend. Er zählt nur, solange Claude vorne ist, und macht nach fünf Minuten ohne Maus und Tastatur Pause. Welches Fluggerät er nimmt, wählst du in seinem Menü unter **Aussehen**, **Fliegen**.
+
+**Unter Windows bleibt er da, auch wenn du in einem anderen Programm arbeitest** (ab 0.15.1), solange du seinen Platz noch siehst, zum Beispiel auf dem zweiten Bildschirm. Soll er immer bleiben, schalte in seinem Menü unter **Einstellungen** **Immer da, auch über anderen Programmen** ein.
 
 | Wo | Was geht |
 |---|---|
 | Code-Tab, mit der Mod | alles außer Werfen (zu deiner Musik tanzen am Mac; unter Windows zusammen mit der App), dazu ab 7. Januar kleine Clawds für die Helfer von Claude und Posen fürs Suchen, Surfen, Bauen und Testen |
 | Normaler Chat, mit der Mac-App oder der Windows-App | alles aus der Tabelle oben, und du kannst ihn über den ganzen Bildschirm tragen |
 | Code-Tab, mit Mod und App | beides zusammen: Die App übernimmt ihn, also kannst du ihn auch dort tragen und werfen. Er ist dann da, solange Claude vorne ist, unter Windows auch, solange du seinen Platz noch siehst |
+| Code-Chats, die auf einem anderen Computer laufen (Remote Control, Cloud) | Die Mac-App und die Windows-App zeigen ihn dort auch ohne Mod |
 | Chrome | die Posen und Kostüme, das Spielen kommt später |
 
 ## Kostüme
@@ -78,7 +110,7 @@ Ab 21. Dezember gibt es ihn im Code-Tab, in der Mac-App und in der Windows-App a
 
 | Wo | So wählst du aus |
 |---|---|
-| Windows und Mac | im Menü von Clawd unter **Kostüm** und **Farbe** |
+| Windows und Mac | im Menü von Clawd unter **Aussehen**, **Kostüm** oder **Farbe** |
 | Code-Tab | `/clawd mathe`, `/clawd mechanik`, `/clawd van gogh`, `/clawd code`, `/clawd blau`, `/clawd original` |
 | Chrome | auf das Symbol der Erweiterung klicken, dann **Kostüm** |
 
@@ -117,6 +149,7 @@ In der Claude-App: neben dem Eingabefeld auf **+** klicken, dann **Plugins**, **
 | `/clawd demo` | zeigt alle Posen |
 | `/clawd ball`, `/clawd dance`, `/clawd cookie`, `/clawd gift` | mit ihm spielen |
 | `/clawd usage` | zeigt den Akku mit deinem Nutzungslimit |
+| `/clawd usage week`, `/clawd usage hours` | wählt, welches Limit der Akku zeigt |
 | `/clawd music` | schaltet das Tanzen zu deiner Musik aus und ein |
 | `/clawd focus 25` | lernt 25 Minuten mit dir |
 | `/clawd stats` | zeigt Level, Aufgaben und Tage in Folge |
@@ -133,9 +166,9 @@ Kann er etwas noch nicht, nennt dir der Befehl den Tag, an dem es kommt. Der alt
 
 ## Was die Figur liest
 
-Die Programme und die Chrome-Erweiterung suchen nach Knöpfen, dem Eingabefeld und Fehlermeldungen und vergleichen den sichtbaren Text mit festen Hinweisen der App. Für den Akku lesen die Mac-App und die Windows-App auch die Nutzungsanzeige der Claude-App. Ist eine Antwort fertig, wartet Claude auf dich, gab es einen Fehler oder wird dein Limit knapp oder neu, legt die Mod eine kleine Datei mit der Uhrzeit in deinen Claude-Ordner, damit die Apps davon wissen. Für den Code-Tab legen sich Mod und App dort auch gegenseitig kleine Dateien hin: was Clawd gerade tut, seine eigenen Worte, die Zahl der fertigen Aufgaben und dass die App da ist. Von deinem Gespräch mit Claude steht nichts darin. Um zu deiner Musik zu tanzen, sehen die Mod im Code-Tab, die Mac-App und die Windows-App nach, welches Programm gerade Ton abspielt, zum Beispiel Spotify oder der Browser. Die Windows-App sieht auch nach, ob gerade ein Anruf das Mikrofon benutzt, damit er dann nicht tanzt. Mithören tun sie nicht. Trägst du ihn, sehen die beiden Apps nach, wo auf deinem Desktop Symbole liegen, nicht welche, damit er darüber springen kann. Damit er auf deinen Fenstern landen kann, sehen die beiden Apps nach, wo Fenster sind, aber nicht, was darin steht. Ein Foto zeigt nur Clawd und nichts von deinem Bildschirm. Sie speichern davon nichts und senden nichts. Ins Internet gehen sie nur beim Klick auf **Nach Update suchen**: Dann fragen sie bei GitHub nach der neuesten Version.
+Die Programme und die Chrome-Erweiterung suchen nach Knöpfen, dem Eingabefeld und Fehlermeldungen und vergleichen den sichtbaren Text mit festen Hinweisen der App. Für den Akku lesen die Mac-App und die Windows-App auch die Nutzungsanzeige der Claude-App. Ist eine Antwort fertig, wartet Claude auf dich, gab es einen Fehler oder wird dein Limit knapp oder neu, legt die Mod eine kleine Datei mit der Uhrzeit in deinen Claude-Ordner, damit die Apps davon wissen. Läuft eine der Apps, steht für die Vorschau auch der Anfang der letzten Antwort oder die Frage darin, höchstens 160 Zeichen. Für den Code-Tab legen sich Mod und App dort auch gegenseitig kleine Dateien hin: was Clawd gerade tut, seine eigenen Worte, die Zahl der fertigen Aufgaben, dass die App da ist, deine Sprache, was du ausgeschaltet hast, wie voll der Chat ist, wie der Ordner heißt, in dem er arbeitet, wo die letzten fünf Dateien liegen, die Claude dort gemacht hat, und wann zuletzt etwas geschah. In diesen steht nichts von deinem Gespräch mit Claude. Nur zum Vorlesen legt die Mod auch Claudes letzte Antwort im Code-Tab dort ab, höchstens 20.000 Zeichen, solange eine der Apps läuft und **Vorlesen** an ist. Nach drei Tagen räumt die App sie beim Start weg. Um zu deiner Musik zu tanzen, sehen die Mod im Code-Tab, die Mac-App und die Windows-App nach, welches Programm gerade Ton abspielt, zum Beispiel Spotify oder der Browser. Die Windows-App sieht auch nach, ob gerade ein Anruf das Mikrofon benutzt, damit er dann nicht tanzt. Mithören tun sie nicht. Markierten oder kopierten Text lesen die beiden Apps nur, wenn du das Kürzel drückst oder im Menü **Umziehen**, **Kopierte Karten übernehmen**, **Kopierten Text aufnehmen** oder **Den kopierten Text** (Vorlesen) wählst. Sie geben ihn nur als Entwurf an Claude, behalten ihn als Lernkarten oder Aufgabe oder lesen ihn vor. Ein PDF öffnen sie nicht, sie legen es nur in die Zwischenablage. Trägst du ihn, sehen die beiden Apps nach, wo auf deinem Desktop Symbole liegen, nicht welche, damit er darüber springen kann. Damit er auf deinen Fenstern landen kann, sehen die beiden Apps nach, wo Fenster sind, aber nicht, was darin steht. Ein Foto zeigt nur Clawd und nichts von deinem Bildschirm. Sonst speichern sie davon nichts, und sie senden nichts. Ins Internet gehen sie nur in zwei Fällen. Beim Klick auf **Nach Update suchen** fragen sie bei GitHub nach der neuesten Version. Zeigt Claude einen Fehler oder fragst du nach einer Störung, rufen die beiden Apps Claudes öffentliche Statusseite ab (status.claude.com), höchstens alle fünf Minuten von selbst. Von dir steht nichts in der Anfrage, und unter **Einstellungen**, **An und aus** kannst du das Nachsehen ausschalten.
 
-Nur auf deinem Gerät merkt sich Clawd deine Einstellungen, zum Beispiel das Kostüm. Im Code-Tab, in der Mac-App und in der Windows-App merkt er sich auch die Zahl der fertigen Aufgaben, die Tage in Folge, das letzte Geschenk und den Rekord. Die Mac-App und die Windows-App merken sich auch, wie viele Stunden Claude vorne war, getrennt nach Chat und Code. Dafür sehen sie nach, wie lange Maus und Tastatur ruhen, aber nicht, was du tippst.
+Nur auf deinem Gerät merkt sich Clawd deine Einstellungen, zum Beispiel das Kostüm. Im Code-Tab, in der Mac-App und in der Windows-App merkt er sich auch die Zahl der fertigen Aufgaben, die Tage in Folge, das letzte Geschenk und den Rekord. Die Mod merkt sich auch die letzten Zahlen deiner Limits, bis sie neu beginnen. Die Mac-App und die Windows-App merken sich auch, wie viele Stunden Claude vorne war, getrennt nach Chat und Code, wie lange die letzten Antworten gedauert haben, deine Lesezeichen und den letzten Chat, in dem Claude gearbeitet hat (Name und Adresse), die Namen deiner Code-Chats, deine Lernkarten, Aufgaben und Abgaben und wie viel vom Wochenlimit am Morgen verbraucht war. Für die Stunden sehen sie nach, wie lange Maus und Tastatur ruhen, aber nicht, was du tippst.
 
 ## Ordner
 
