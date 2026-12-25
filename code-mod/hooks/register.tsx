@@ -42,8 +42,14 @@ import {
 } from './progress'
 import { dayLearned, dayOpened, daysAhead, isOpen, knows } from './opens'
 import type { Feature } from './opens'
+import { previewOf, questionOf } from './preview'
+import { changedBy, madeBy, withFiles } from './files'
+import { costOf, recapOf, turnAt } from './recap'
+import type { Turn } from './recap'
+import { riskOf, riskText } from './risk'
+import type { Risk } from './risk'
 import { COLUMNS, ROWS, YARD } from './scene'
-import { batteryOf, freshAt, hoursOf, levelAt, usageText } from './usage'
+import { batteryOf, freshAt, levelAt, limitsOf, usageText, windowOf } from './usage'
 
 // The widget an earlier version sat in, out of sight in the desktop app.
 const OLD_PANE = 'knolle'
@@ -88,10 +94,11 @@ const SAYINGS = {
   focus: ['time for a break!'],
   nearly: ['limit almost gone'],
   fresh: ['fresh limit!'],
+  long: ['start a new chat?'],
 } as const
 // Small talk comes once in this long at most; the rest is worth a word.
 const CHAT_MS = 30 * 60_000
-const NEWS: readonly string[] = ['gift', 'focus', 'nearly', 'fresh']
+const NEWS: readonly string[] = ['gift', 'focus', 'nearly', 'fresh', 'long']
 // Between two helpers, who stand closer than they are wide.
 const STEP = COLUMNS / 2 - 1
 
@@ -273,7 +280,7 @@ const helpAt = (now: number): string => {
       .join(', ')}`,
     ...(play === '' ? [] : [`Play: ${play}`]),
     ...(knows('gifts', now) ? ['Seasons: winter, spring, summer, autumn, halloween'] : []),
-    `More: ${only(['usage', 'demo', 'helpers', 'stats', 'quiet', 'hat', 'plain', 'hide'])}`,
+    `More: ${only(['usage', 'usage week', 'usage hours', 'demo', 'helpers', 'stats', 'quiet', 'hat', 'plain', 'hide'])}`,
     'For example: /clawd van gogh',
   ].join('\n')
 }
@@ -283,11 +290,15 @@ const PROGRESS = 'progress'
 const PLAIN = 'isPlain'
 const QUIET = 'isQuiet'
 const DEAF = 'isDeaf'
+const WEEKLY = 'isWeek'
+const LIMITS = 'limits'
 const BARE = 'isBare'
 const ALONE = 'isAlone'
 const GIFT = 'gift'
 const BEST = 'best'
 const SEASONS: readonly Season[] = ['winter', 'spring', 'summer', 'autumn']
+// The longest answer that is kept to be read aloud.
+const MOST_READ = 20_000
 // How long the room stays large with no word from him: he may be gone.
 const AWAY_MS = 8000
 // Whether the app draws him, and not a terminal.
@@ -356,6 +367,8 @@ let hasCredits = false
 let startedSpent = false
 let limitId = 0
 let limits: readonly SessionRateLimit[] = []
+// They are from an earlier session: other chats may know better by now.
+let isKept = false
 // How near the limit he last was; unknown before the first figures.
 let level: 0 | 1 | 2 | undefined
 let freshId = 0
@@ -364,6 +377,7 @@ let awayId = 0
 // what he does in a long turn while no tool shows.
 let activity: Mood | undefined
 let pending: Mood | undefined
+let question = ''
 let isFresh = false
 let activityId = 0
 let pastime: Mood | undefined
@@ -384,6 +398,21 @@ let danceId = 0
 // Music on this computer, and whether he may care for it.
 let hasMusic = false
 let isDeaf = false
+// Whether his battery shows the week and not the five hours.
+let isWeek = false
+// How full the chat is in percent, and whether he has said that it has grown long.
+let fill: number | undefined
+let isLong = false
+// The last files made here, how many of them in this turn, and the last sign of work.
+let files: readonly string[] = []
+let made = 0
+let activeAt = 0
+// What this turn came to, what the tool under way would do for good, and what of that he has named.
+let turn: Turn | undefined
+let risk: Risk | undefined
+let warned = new Set<Risk>()
+// Words that stay as long as the question does.
+let isHolding = false
 let isBare = false
 let isAlone = false
 let isDrawn = false
@@ -422,6 +451,12 @@ const current = (): Mood => {
   return isAsleep ? 'asleep' : base
 }
 
+/** Work goes on. To the minute: each change is written down. */
+const stir = async ($: EngineInterface): Promise<void> => {
+  const now = await $.clock.now()
+  if (now - activeAt >= MINUTE_MS) activeAt = now
+}
+
 /** The folder the figures look in. */
 const folderOf = async ($: EngineInterface): Promise<string | undefined> => {
   const own = await $.env.get('CLAUDE_CONFIG_DIR')
@@ -453,9 +488,15 @@ const tell = async ($: EngineInterface): Promise<void> => {
     isBusy: base !== 'idle',
     words: await read($, bubble),
     helpers: (await read($, helpers)).map(({ slot, mood }) => ({ slot, mood })),
-    used: batteryOf(limits, now)?.used,
-    limit: batteryOf(limits, now)?.label,
-    hours: hoursOf(limits, now),
+    used: isKept ? undefined : batteryOf(limits, now, isWeek)?.used,
+    limit: batteryOf(limits, now, isWeek)?.label,
+    hours: windowOf(limits, 'five_hour', now),
+    week: windowOf(limits, 'seven_day', now),
+    context: fill,
+    files,
+    made,
+    active: base === 'idle' ? 0 : activeAt,
+    folder: (await $.session.cwd().catch(() => '')).split(/[\\/]/).pop(),
     tasks: kept.tasks,
     look: { season, part, pet, hasPumpkin },
     word,
@@ -528,6 +569,26 @@ const speak = async ($: EngineInterface, text: string): Promise<void> => {
     if (id !== sayId) return
     void update($, bubble, () => '').then(() => report($), () => undefined)
   })
+}
+
+/** Whether the person left that on; without a figure there is no switch. */
+const isOn = (one: string): boolean => claim?.off.includes(one) !== true
+
+/** What Claude is about to do for good, as long as the question about it stands. */
+const holdWarning = async ($: EngineInterface, does: boolean): Promise<void> => {
+  const text = does && risk !== undefined && !isQuiet && isOn('risk') ? riskText(risk, claim?.isGerman === true) : ''
+  if (text === '' && !isHolding) return
+  isHolding = text !== ''
+  sayId += 1
+  await update($, bubble, () => text)
+}
+
+/** The last answer, for the figure to read aloud. It stays on this computer. */
+const keepAnswer = async ($: EngineInterface, text: string): Promise<void> => {
+  const host = await $.env.get('CLAUDE_CODE_HOST_SESSION_ID')
+  const folder = await folderOf($)
+  if (claim === undefined || !isOn('voice') || text === '' || folder === undefined || !isHostId(host)) return
+  await $.fs.write(`${folder}/code/${host}.txt`, text.slice(0, MOST_READ))
 }
 
 const say = async (
@@ -636,7 +697,7 @@ const adornHim = async ($: EngineInterface): Promise<void> => {
       isPlain || !has('gifts') || (season === 'summer' && part === 'night')
         ? ('none' as const)
         : season,
-    battery: batteryOf(limits, now),
+    battery: batteryOf(limits, now, isWeek),
     isBatteryUp: false,
     minutes: ends > now ? Math.ceil((ends - now) / MINUTE_MS) : 0,
     ...lookAt,
@@ -660,22 +721,25 @@ type News = 'done' | 'asks' | 'failed' | 'nearly' | 'spent' | 'fresh'
 
 /**
  * Leaves a note for the Mac or Windows figure that there is news, so he can
- * look in from the side of the screen. It holds a time and nothing of the talk.
+ * look in from the side of the screen. It holds the time, and only where the
+ * figure is running, how the answer begins or what is asked.
  */
 const leaveNote = async (
   $: EngineInterface,
   news: News,
+  words: string,
 ): Promise<void> => {
   // In a terminal the person sees it themself.
   if (!isInApp) return
   const folder = await folderOf($)
   if (folder === undefined) return
-  await $.fs.write(`${folder}/${news}`, String(await $.clock.now()))
+  const more = words !== '' && (await read($, isTaken)) ? `\n${words}` : ''
+  await $.fs.write(`${folder}/${news}`, `${await $.clock.now()}${more}`)
 }
 
 /** Not waited for: a note must never hold up anything else. */
-const note = ($: EngineInterface, news: News): void => {
-  void leaveNote($, news).catch(() => undefined)
+const note = ($: EngineInterface, news: News, words = ''): void => {
+  void leaveNote($, news, words).catch(() => undefined)
 }
 
 /** Asks the Mac which programs play sound; it needs no permission for that. */
@@ -805,6 +869,15 @@ const reward = async ($: EngineInterface): Promise<boolean> => {
   }
 }
 
+/** Every message of a long chat costs more. The figure says it itself. */
+const watchFill = async ($: EngineInterface, percent: number | undefined): Promise<void> => {
+  fill = percent
+  if (percent === undefined || percent < 40) isLong = false
+  if (percent === undefined || percent < 70 || isLong) return
+  isLong = true
+  if (!(await read($, isTaken))) await say($, 'long')
+}
+
 /** Warns as the limit runs low, and tells as it starts anew. */
 const watchLimit = async ($: EngineInterface, now: number): Promise<void> => {
   const before = level
@@ -831,9 +904,14 @@ const measure = async (
   told: readonly SessionRateLimit[],
 ): Promise<void> => {
   const id = ++limitId
+  const now = await $.clock.now()
+  isKept = told.length === 0 && limits.length === 0
+  // Started anew, Claude names no figures before its next answer.
+  if (isKept) told = limitsOf(await $.store.get(LIMITS).catch(() => undefined), now)
+  else if (told.length > 0) void $.store.set(LIMITS, told).catch(() => undefined)
+  if (id !== limitId) return
   limits = told
   await adornHim($)
-  const now = await $.clock.now()
   await watchLimit($, now)
   const full = told.filter(
     one =>
@@ -923,6 +1001,7 @@ export const register: Register = on => {
     isPlain = (await $.store.get(PLAIN).catch(() => undefined)) === true
     isQuiet = (await $.store.get(QUIET).catch(() => undefined)) === true
     isDeaf = (await $.store.get(DEAF).catch(() => undefined)) === true
+    isWeek = (await $.store.get(WEEKLY).catch(() => undefined)) === true
     isBare = (await $.store.get(BARE).catch(() => undefined)) === true
     isAlone = (await $.store.get(ALONE).catch(() => undefined)) === true
     // The session may hold them from a version that knew fewer.
@@ -941,8 +1020,9 @@ export const register: Register = on => {
     if (state !== undefined) base = BASE[state.status]
     rest($)
     await show($)
-    const { rateLimits } = await $.session.usage()
+    const { rateLimits, context } = await $.session.usage()
     await measure($, rateLimits)
+    await watchFill($, context?.percent)
     // Asked for only once he has any.
     if (has('crew')) await startHelpers($)
     await countDown($)
@@ -955,7 +1035,10 @@ export const register: Register = on => {
 
   on('session.state', async ($, e, next) => {
     if (base === 'idle' && e.status === 'busy') startedSpent = isSpent()
-    if (base !== 'wave' && e.status === 'waiting') note($, 'asks')
+    if (base !== 'wave' && e.status === 'waiting') {
+      const warning = risk !== undefined && isOn('risk') ? riskText(risk, claim?.isGerman === true) : ''
+      note($, 'asks', [warning, question].filter(one => one !== '').join(': '))
+    }
     if (e.status === 'idle') activity = pending = undefined
     if (e.status !== 'busy' || base !== 'work') {
       turnId += 1
@@ -963,7 +1046,15 @@ export const register: Register = on => {
       if (e.status === 'busy') wait($, turnId, 1)
     }
     await adornHim($)
+    if (e.status === 'busy' && base === 'idle') {
+      made = 0
+      activeAt = 0
+      turn = turnAt(isKept ? [] : limits, await $.clock.now())
+      warned = new Set()
+    }
     base = BASE[e.status]
+    await holdWarning($, base === 'wave')
+    await stir($)
     rest($)
     await show($)
 
@@ -973,7 +1064,13 @@ export const register: Register = on => {
   on('turn.complete', async ($, e, next) => {
     if (e.agentId === undefined) {
       if (e.reason === 'answer') {
-        note($, 'done')
+        const now = await $.clock.now()
+        const recap =
+          turn === undefined
+            ? ''
+            : recapOf(turn, costOf(turn, limits, now), now, claim?.isGerman === true, { hasRecap: isOn('recap'), hasCost: isOn('cost') })
+        note($, 'done', [recap, previewOf(e.answer ?? '')].filter(one => one !== '').join(' · '))
+        void keepAnswer($, e.answer ?? '').catch(() => undefined)
         wasRefused = false
         if (startedSpent) hasCredits = true
         const hadGift = (await read($, extras)).hasGift
@@ -988,6 +1085,7 @@ export const register: Register = on => {
           await react($, 'cheer', CHEER_MS)
           const { hasGift } = await read($, extras)
           if (hasGift && !hadGift && !isHis) await say($, 'gift')
+          else if (recap !== '') await speak($, recap)
         }
       }
       if (e.reason === 'error') note($, isSpent() ? 'spent' : 'failed')
@@ -1024,6 +1122,7 @@ export const register: Register = on => {
 
   on('session.measure', async ($, e, next) => {
     if (e.changed.includes('rateLimits')) await measure($, e.rateLimits)
+    if (e.changed.includes('context')) await watchFill($, e.context.percent)
 
     return next(e)
   })
@@ -1053,16 +1152,40 @@ export const register: Register = on => {
   })
 
   on('tool.call', async ($, e, next) => {
+    await stir($)
     // A helper's tools are his own business.
     if (e.agentId !== undefined) return next(e)
+    // Should the person be asked now, it is about this.
+    question = questionOf(e as never)
+    risk = riskOf(e as never)
+    // Where nobody is asked, one word a turn; deleting is too common for that.
+    const quick = risk
+    if (quick !== undefined && quick !== 'delete' && !warned.has(quick) && isOn('risk')) {
+      warned.add(quick)
+      await speak($, riskText(quick, claim?.isGerman === true))
+    }
     const mood = has('crew') ? activityOf(e as never) : undefined
     const id = mood === undefined ? undefined : take($, mood)
     const ran = await next(e)
+    await stir($)
+    question = ''
+    risk = undefined
     if (id !== undefined) letGo($, id)
     // A stop by the person is no fright.
     if (next.signal.aborted) return ran
+    if (!ran.isError && ran.deny === undefined) {
+      const changed = changedBy(e as never)
+      if (changed !== undefined) turn?.files.add(changed)
+      const more = madeBy(e as never, await $.session.cwd().catch(() => ''))
+      if (more.length > 0) {
+        files = withFiles(files, more)
+        made += more.length
+        await report($)
+      }
+    }
     if (mood === 'lab' && ran.deny === undefined) {
       const isBad = ran.isError === true || isFailed(ran.text)
+      if (turn !== undefined) turn.isGreen = !isBad
       await react($, isBad ? 'puff' : 'glow', SHOCK_MS)
       await say($, isBad ? 'puff' : 'glow')
     } else if (ran.isError) {
@@ -1118,6 +1241,15 @@ export const register: Register = on => {
       await send($, 'cookie')
 
       return { text: 'Yum!' }
+    }
+    if (['usage week', 'usage woche', 'usage hours', 'usage stunden'].includes(word)) {
+      isWeek = word === 'usage week' || word === 'usage woche'
+      await $.store.set(WEEKLY, isWeek).catch(() => undefined)
+      await update($, isClosed, () => false)
+      await look($, { isBatteryUp: true }, BATTERY_MS)
+      await send($, isWeek ? 'week on' : 'week off')
+
+      return { text: isWeek ? 'His battery shows your week now.' : 'His battery shows your five hours now.' }
     }
     if (word === 'usage' || word === 'battery') {
       const now = await $.clock.now()
@@ -1539,10 +1671,18 @@ export const register: Register = on => {
       !(await read($, isClosed))
     if (!isHere) return next(e)
 
-    const { Box, Client } = $.ui.resolve(e)
+    const { Box, Client, Text } = $.ui.resolve(e)
+    const words = await read($, bubble)
 
     return (
-      <Box justifyContent="flex-end">
+      <Box justifyContent="flex-end" alignItems="center" gap={1}>
+        {words !== '' && (
+          <Box key="warning" borderStyle="round" borderColor="#ffffff" backgroundColor="#ffffff" paddingX={1}>
+            <Text bold color="#1f1411">
+              {words}
+            </Text>
+          </Box>
+        )}
         <Box mono width={COLUMNS} height={ROWS}>
           <Client
             key="clawd-asks"

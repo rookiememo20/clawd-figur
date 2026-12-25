@@ -3,8 +3,12 @@ import { claimOf, isHostId } from './claim'
 import { ACCESSORIES, dayOf, giftOf, isHalloween, levelOf, minutesOf, nextGift, NONE, partOf, petOf, progressOf, seasonOf, streakOf, withTask } from './progress'
 import { dayLearned, dayOpened, daysAhead, isOpen, knows } from './opens'
 import { isPlayer, playing } from './music'
+import { previewOf, questionOf } from './preview'
+import { changedBy, madeBy, withFiles } from './files'
+import { costOf, recapOf, turnAt } from './recap'
+import { riskOf, riskText } from './risk'
 import { adorn } from './scene'
-import { batteryOf, freshAt, hoursOf, levelAt, usageText } from './usage'
+import { batteryOf, freshAt, levelAt, usageText, windowOf, limitsOf } from './usage'
 import { expect, mock, test } from 'claude-code/testing'
 
 const BESIDE = {
@@ -95,8 +99,12 @@ const start = async ($: any, on: any, rateLimits: unknown[] = [], stored = {}, n
   on('session.info', () => ({ value: { state: { status: 'idle' } } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('session.state', (_: any, e: any) => ({ status: e.status }))
-  const tool = { ran: { result: {}, text: 'no', isError: true } as any }
-  on('tool.call', () => tool.ran)
+  const tool = { ran: { result: {}, text: 'no', isError: true } as any, during: async () => {} }
+  on('tool.call', async () => {
+    await tool.during()
+
+    return tool.ran
+  })
   // What the Mac says about sound, as each program would be found there.
   const sound = { pids: [] as number[], path: '', isMac: true, asked: 0, more: '' }
   on('process.run', (_: any, e: any) => {
@@ -201,7 +209,7 @@ const figure = async ($: any, on: any, more = {}, stored = {}) => {
   const all = await start($, on, limit(23).rateLimits, stored, LATER, host)
   now = () => LATER
   const states = () =>
-    all.notes.all.filter((one: any) => one[0].includes('/code/')).map((one: any) => ({ path: one[0], ...JSON.parse(one[1]) }))
+    all.notes.all.filter((one: any) => one[0].includes('/code/') && one[0].endsWith('.json')).map((one: any) => ({ path: one[0], ...JSON.parse(one[1]) }))
   const state = () => states().pop()
   let past = 0
   const pass = async (ms: number) => {
@@ -215,9 +223,188 @@ const figure = async ($: any, on: any, more = {}, stored = {}) => {
   return { ...all, host, states, state, pass }
 }
 
+test('started anew he still knows the limit, until its window ends', async ($, on) => {
+  const at = (ms: number) => new Date(LATER + ms).toISOString()
+  const week = { kind: 'seven_day', percentUsed: 3, resetsAt: at(9 * 3_600_000) }
+  const kept = [{ kind: 'five_hour', percentUsed: 19, resetsAt: at(3_600_000) }, week]
+  const host = { id: 'local_15a633d5-ddbb-405a-92ec-1fe9a7531f75', claim: () => ({ at: LATER, tasks: 9, days: 2, last: 1, best: 4 }) }
+  const { notes, kept: store } = await start($, on, [], { limits: kept }, LATER, host)
+  const state = () => JSON.parse(notes.all.filter((one: any) => one[0].endsWith(`${host.id}.json`)).pop()[1])
+  expect([state().hours?.used, state().week?.used, state().used]).toEqual([19, 3, undefined])
+  await $.session.measure({ context: {}, ...limit(25, at(3_600_000)) } as any)
+  expect([state().hours?.used, state().used, (store.get('limits') as any)[0].percentUsed]).toEqual([25, 25, 25])
+  expect(limitsOf(kept, LATER + 2 * 3_600_000)).toEqual([week])
+  expect([limitsOf(undefined, 0), limitsOf([null, { kind: 'five_hour' }, 7], 0)]).toEqual([[], []])
+})
+
+test('a preview is one plain line', () => {
+  expect(previewOf('## Fertig\n\n- **Alles** `ok`, siehe [hier](https://x.y)\n```ts\ncode\n```\nEnde')).toBe('Fertig Alles ok, siehe hier Ende')
+  expect(previewOf('```\nnur code')).toBe('')
+  expect(previewOf('x'.repeat(500)).length).toBe(160)
+  expect(questionOf({ tool: 'AskUserQuestion', questions: [{ question: 'Welche Farbe?' }] })).toBe('Welche Farbe?')
+  expect(questionOf({ tool: 'Bash', command: 'rm x', description: 'Delete x' })).toBe('Delete x')
+  expect(questionOf({ tool: 'Edit', file_path: 'C:\\a\\b.ts' })).toBe('Edit: b.ts')
+  expect(questionOf({ tool: 'mcp__a__b', questions: 'kaputt' })).toBe('')
+})
+
+test('the figure learns how the answer begins and what is asked', async ($, on) => {
+  const { notes, mood, clock, tool } = await figure($, on)
+  await mood()
+  const last = (name: string) => notes.all.filter((one: any) => one[0].endsWith(`/${name}`)).pop()?.[1]
+  await $.turn.complete({ ...turn, answer: '**Fertig.** Alles läuft.', reason: 'answer' })
+  await clock.advance(1)
+  expect(last('done')).toMatch(/^\d+\nFertig\. Alles läuft\.$/)
+  tool.during = async () => void (await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' }))
+  await $.session.state({ status: 'busy' })
+  await $.tool.call({ tool: 'Bash', command: 'rm x', description: 'Delete x' })
+  await clock.advance(1)
+  expect(last('asks')).toMatch(/\nClaude wants to delete something: Delete x$/)
+  await $.session.state({ status: 'busy' })
+  await $.session.state({ status: 'waiting' })
+  await clock.advance(1)
+  expect(last('asks')).toMatch(/^\d+$/)
+})
+
+test('a long chat is worth one word, and the figure learns how full it is', async ($, on) => {
+  const { state, pass } = await figure($, on)
+  const fill = (percent: number) => $.session.measure({ context: { window: 200_000, percent }, rateLimits: [], changed: ['context' as const] })
+  await fill(82)
+  await pass(21_000)
+  expect([state().context, state().words, state().folder]).toEqual([82, '', ''])
+})
+
+test('files are made by writing and by handing over', () => {
+  expect(madeBy({ tool: 'Write', file_path: '/a/b.pdf' }, '/x')).toEqual(['/a/b.pdf'])
+  expect(madeBy({ tool: 'SendUserFile', files: ['b.pdf', 'C:\\c.html', 3, ''] }, '/x')).toEqual(['/x/b.pdf', 'C:\\c.html'])
+  expect(madeBy({ tool: 'SendUserFile', files: ['b.pdf'] }, '')).toEqual([])
+  expect(madeBy({ tool: 'Edit', file_path: '/a/b.ts' }, '/x')).toEqual([])
+  expect(madeBy({ tool: 'Write', file_path: 7 }, '/x')).toEqual([])
+  expect(withFiles(['/1', '/2', '/3', '/4', '/5'], ['/3', '/6'])).toEqual(['/6', '/3', '/1', '/2', '/4'])
+})
+
+test('the figure learns what was made in this turn, and when work last moved', async ($, on) => {
+  const { state, tool, pass } = await figure($, on)
+  await pass(21_000)
+  expect([state().files, state().made, state().active]).toEqual([[], 0, 0])
+  await $.session.state({ status: 'busy' })
+  const began = state().active
+  expect(began).toBe(LATER + 21_000)
+  await $.tool.call({ tool: 'Write', file_path: '/a/kaputt.md', content: '' })
+  expect(state().made).toBe(0)
+  tool.ran = { result: {}, text: 'ok' }
+  await $.tool.call({ tool: 'Write', file_path: '/a/b.md', content: '' })
+  expect([state().files, state().made, state().active]).toEqual([['/a/b.md'], 1, began])
+  await pass(130_000)
+  expect(state().active).toBe(began)
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+  await pass(21_000)
+  expect(state().active).toBe(began + 130_000)
+  await $.session.state({ status: 'idle' })
+  expect([state().made, state().active]).toEqual([1, 0])
+  await $.session.state({ status: 'busy' })
+  expect([state().files, state().made]).toEqual([['/a/b.md'], 0])
+})
+
+test('what deletes, overwrites or goes out is known, what only speaks of it is not', () => {
+  const of = (command: string) => riskOf({ tool: 'Bash', command })
+  for (const one of ['rm -rf build', 'cd /a && rm x', 'sudo rm x', 'find . -name y -delete', 'find . -exec rm {} +', 'ls | xargs rm -f', 'git clean -fd', 'if true; then rm x; fi', 'rm "my file"']) expect([one, of(one)]).toEqual([one, 'delete'])
+  for (const one of ['git reset --hard HEAD~1', 'git checkout -- a.ts', 'git checkout .', 'git restore a.ts', 'git stash drop', 'git branch -D x', 'git -C /a reset --hard']) expect([one, of(one)]).toEqual([one, 'discard'])
+  for (const one of ['git push --force', 'git push -f origin main', 'git push origin +main']) expect([one, of(one)]).toEqual([one, 'force'])
+  for (const one of ['npm publish', 'gh release create v1', 'docker push a/b', 'vercel --prod']) expect([one, of(one)]).toEqual([one, 'publish'])
+  for (const one of ['git push', 'git commit -m "x" && git push origin main', 'scp a me@host:/b', "curl -d 'a' https://x.de", 'gh pr create --title x']) expect([one, of(one)]).toEqual([one, 'upload'])
+  for (const one of ['git commit -m "rm -rf all; git push"', "echo 'rm x'", 'npm run rm', 'git status', 'curl -fsSL https://x.de', 'git branch -d x', 'git checkout main', 'git restore --staged a', 'curl https://x.de', 'curl -d a http://localhost:3000', 'grep -r delete .', "cat > a <<'E'\nrm x\ngit push\nE\nls", 'npm test', 'docker run --rm x', 'git log --format=%h', 'ls format']) expect([one, of(one)]).toEqual([one, undefined])
+  expect(['mcp__a__send_message', 'mcp__b_c__delete_file', 'mcp__a__outlook_trash_thread', 'mcp__a__read_message', 'mcp__a__list_sent', 'Read'].map(tool => riskOf({ tool }))).toEqual(['upload', 'delete', 'delete', undefined, undefined, undefined])
+  expect(riskOf({ tool: 'Bash', command: 7 })).toBeUndefined()
+  expect([riskText('delete', false), riskText('delete', true)]).toEqual(['Claude wants to delete something', 'Claude will etwas löschen'])
+})
+
+test('a turn in one line', () => {
+  const ends = new Date(LATER + 3_600_000).toISOString()
+  const at = (percentUsed: number, resetsAt = ends) => [{ kind: 'five_hour', percentUsed, resetsAt }] as any
+  const one = turnAt(at(20), LATER)
+  one.files.add('/a').add('/b').add('/a')
+  one.isGreen = true
+  const all = { hasRecap: true, hasCost: true }
+  expect([costOf(one, at(26), LATER), costOf(one, at(19), LATER), costOf(one, [], LATER), costOf(one, at(26, new Date(LATER + 18_000_000).toISOString()), LATER)]).toEqual([6, 0, 0, 0])
+  expect(recapOf(one, 6, LATER + 59_000, true, all)).toBe('')
+  expect(recapOf(one, 6, LATER + 725_000, true, all)).toBe('12 min, 2 Dateien, Tests grün, ca. 6 % Limit')
+  expect(recapOf(one, 0, LATER + 4_325_000, false, all)).toBe('1 h 12 min, 2 files, tests green')
+  expect(recapOf(one, 6, LATER + 725_000, false, { hasRecap: false, hasCost: true })).toBe('about 6% of limit')
+  expect(recapOf(one, 6, LATER + 725_000, false, { hasRecap: false, hasCost: false })).toBe('')
+  expect([changedBy({ tool: 'Edit', file_path: '/a' }), changedBy({ tool: 'NotebookEdit', notebook_path: '/n' }), changedBy({ tool: 'Read', file_path: '/a' })]).toEqual(['/a', '/n', undefined])
+})
+
+test('the warning stands beside him as long as the question, and one word does where nobody is asked', async ($, on) => {
+  const { says, tool, clock } = await start($, on)
+  const above = await $.ui.mount({ ...ABOVE, surface: 'desktop' })
+  const warning = async () => (await above.find({ key: 'warning' }))?.text
+  tool.ran = { result: {}, text: 'ok' }
+  let seen: unknown[] = []
+  tool.during = async () => {
+    await $.session.state({ status: 'waiting' })
+    await clock.advance(20_000)
+    seen.push(await warning())
+    await $.session.state({ status: 'busy' })
+    seen.push(await warning())
+  }
+  await $.session.state({ status: 'busy' })
+  await $.tool.call({ tool: 'Bash', command: 'rm x' })
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+  expect(seen).toEqual(['Claude wants to delete something', undefined, undefined, undefined])
+  seen = []
+  tool.during = async () => void seen.push(await says())
+  await $.tool.call({ tool: 'Bash', command: 'rm y' })
+  await $.tool.call({ tool: 'Bash', command: 'git push' })
+  await clock.advance(4_000)
+  await $.tool.call({ tool: 'Bash', command: 'git push' })
+  expect(seen).toEqual([undefined, 'Claude wants to send something out', undefined])
+})
+
+test('with the figure the turn is summed up in its language, and the answer is there to be read', async ($, on) => {
+  let off: string[] = []
+  const more = { isGerman: true, get off() { return off } }
+  const { state, notes, pass, tool } = await figure($, on, more)
+  tool.ran = { result: {}, text: '3 pass' }
+  const last = (end: string) => notes.all.filter((one: any) => one[0].endsWith(end)).pop()?.[1]
+  await $.session.state({ status: 'busy' })
+  await $.tool.call({ tool: 'Edit', file_path: '/a/b.ts', old_string: 'a', new_string: 'b' })
+  await $.tool.call({ tool: 'Bash', command: 'npm test' })
+  await pass(130_000)
+  await $.session.measure(limit(29))
+  await $.turn.complete({ ...turn, answer: '**Fertig.**', reason: 'answer' })
+  await pass(1_000)
+  expect(state().words).toBe('2 min, 1 Datei, Tests grün')
+  expect(last('/done')).toMatch(/\n2 min, 1 Datei, Tests grün · Fertig\.$/)
+  expect(last('.txt')).toBe('**Fertig.**')
+})
+
+test('switched off in the figure, nothing of it is said or kept', async ($, on) => {
+  const { state, notes, pass, tool } = await figure($, on, { off: ['risk', 'recap', 'cost', 'voice'] })
+  tool.ran = { result: {}, text: 'ok' }
+  await $.session.state({ status: 'busy' })
+  await $.tool.call({ tool: 'Bash', command: 'git push' })
+  expect(state().words).toBe('')
+  await pass(130_000)
+  await $.turn.complete({ ...turn, answer: 'Fertig.', reason: 'answer' })
+  await pass(1_000)
+  expect(state().words).toBe('')
+  expect(notes.all.some((one: any) => one[0].endsWith('.txt'))).toBe(false)
+})
+
+test('without the figure he says himself that a chat is long, once', async ($, on) => {
+  const { says } = await start($, on)
+  const fill = (percent: number) => $.session.measure({ context: { window: 200_000, percent }, rateLimits: [], changed: ['context' as const] })
+  await fill(60)
+  expect(await says()).toBeUndefined()
+  await fill(71)
+  expect(await says()).toMatch(/^start a new chat\?/)
+})
+
 test('a claim counts only while it is fresh and whole', () => {
   const one = { at: 10_000, isOut: true, tasks: 3.5, days: -1, last: 'x', best: 7 }
-  expect(claimOf(JSON.stringify(one), 12_000)).toEqual({ at: 10_000, isOut: true, tasks: 3, days: 0, last: 0, best: 7 })
+  expect(claimOf(JSON.stringify(one), 12_000)).toEqual({ at: 10_000, isOut: true, tasks: 3, days: 0, last: 0, best: 7, isGerman: false, off: [] })
+  const more = claimOf(JSON.stringify({ ...one, isGerman: true, off: ['risk', 3] }), 12_000)
+  expect([more?.isGerman, more?.off]).toEqual([true, ['risk']])
   expect(claimOf(JSON.stringify(one), 17_000)).toBeUndefined()
   for (const bad of ['', 'null', '[]', '{"at":"1"}', '{"at":1']) expect(claimOf(bad, 1)).toBeUndefined()
   expect([isHostId('local_15a633d5-ddbb'), isHostId('local_../../x'), isHostId('session_15a633d5'), isHostId(undefined)]).toEqual([true, false, false, false])
@@ -232,7 +419,7 @@ test('the figure has him: he is not drawn here, and it is told what he does', as
   expect([state().mood, state().isBusy]).toEqual(['work', true])
   await $.tool.call({ tool: 'Bash', command: 'false' })
   expect(state().mood).toBe('shock')
-  expect(Object.keys(state()).sort()).toEqual(['at', 'helpers', 'isAsking', 'isBusy', 'isGone', 'isHis', 'limit', 'look', 'mood', 'path', 'tasks', 'used', 'words'])
+  expect(Object.keys(state()).sort()).toEqual(['active', 'at', 'files', 'folder', 'helpers', 'isAsking', 'isBusy', 'isGone', 'isHis', 'limit', 'look', 'made', 'mood', 'path', 'tasks', 'used', 'words'])
   await pass(4_000)
   const many = states().length
   await pass(10_000)
@@ -296,7 +483,7 @@ test('commands go on to the figure', async ($, on) => {
   }
   for (const [args, word] of [
     ['ball', 'ball'], ['cookie', 'cookie'], ['usage', 'battery'], ['hat', 'bare on'], ['hat', 'bare off'],
-    ['plain', 'plain on'], ['plain', 'plain off'], ['music', 'deaf on'], ['gift', 'gift'], ['gogh', 'wear gogh'],
+    ['plain', 'plain on'], ['plain', 'plain off'], ['music', 'deaf on'], ['usage week', 'week on'], ['usage stunden', 'week off'], ['gift', 'gift'], ['gogh', 'wear gogh'],
     ['pet off', 'alone on'], ['pet on', 'alone off'],
     ['gold', 'wear gold'], ['focus 25', `focus ${LATER + 1_500_000}`], ['focus stop', 'focus 0'],
   ] as const) expect((await run(args))[0]).toBe(word)
@@ -351,7 +538,7 @@ test('a question, an error and an answer each leave their own note', async ($, o
 test('the limit running low, gone and fresh again are told once', async ($, on) => {
   const { clock, notes, mood } = await start($, on, [], {}, LATER)
   await mood()
-  const ends = new Date(LATER + 3_600_000).toISOString()
+  const ends = new Date(LATER + 600_000).toISOString()
   for (const used of [40, 82, 90]) await $.session.measure(limit(used, ends))
   await clock.advance(1)
   expect(files(notes)).toBe('nearly')
@@ -359,10 +546,10 @@ test('the limit running low, gone and fresh again are told once', async ($, on) 
   await $.session.measure(limit(100, ends))
   await clock.advance(1)
   expect(files(notes)).toBe('nearly spent')
-  await clock.advance(3_600_000)
+  await clock.advance(600_000)
   expect(files(notes)).toBe('nearly spent fresh')
-  await $.session.measure(limit(3, new Date(LATER + 9e6).toISOString()))
-  await clock.advance(9_000_000)
+  await $.session.measure(limit(3, new Date(LATER + 1.5e6).toISOString()))
+  await clock.advance(900_000)
   expect(files(notes)).toBe('nearly spent fresh')
 })
 
@@ -1426,15 +1613,21 @@ const FIVE = { kind: 'five_hour', percentUsed: 71, resetsAt: new Date(3 * 3_600_
 const WEEK = { kind: 'seven_day', percentUsed: 25, resetsAt: new Date(4 * 86_400_000).toISOString() }
 
 test('the chat gets the five hours until they begin anew', () => {
-  expect(hoursOf([WEEK, FIVE], 0)).toEqual({ used: 71, ends: 3 * 3_600_000 })
-  expect([hoursOf([WEEK], 0), hoursOf([FIVE], 3 * 3_600_000), hoursOf([{ ...FIVE, resetsAt: undefined }], 0)]).toEqual([undefined, undefined, undefined])
+  expect(windowOf([WEEK, FIVE], 'five_hour', 0)).toEqual({ used: 71, ends: 3 * 3_600_000 })
+  expect([windowOf([WEEK], 'five_hour', 0), windowOf([FIVE], 'five_hour', 3 * 3_600_000), windowOf([{ ...FIVE, resetsAt: undefined }], 'five_hour', 0)]).toEqual([undefined, undefined, undefined])
 })
 
 test('the battery takes the limit the plan has', () => {
   expect(batteryOf([], 0)).toBeNull()
   expect(batteryOf([WEEK, FIVE], 0)).toEqual({ used: 71, label: '5H' })
   expect(batteryOf([WEEK], 0)).toEqual({ used: 25, label: 'WEEK' })
-  expect(batteryOf([FIVE, { ...WEEK, percentUsed: 95 }], 0)).toEqual({ used: 95, label: 'WEEK' })
+  const high = [FIVE, { ...WEEK, percentUsed: 95 }]
+  expect(batteryOf(high, 0)).toEqual({ used: 71, label: '5H' })
+  expect(batteryOf(high, 0, true)).toEqual({ used: 95, label: 'WEEK' })
+  expect(levelAt(high, 0)).toBe(1)
+  expect(batteryOf([FIVE, { ...WEEK, percentUsed: 100 }], 0)).toEqual({ used: 100, label: 'WEEK' })
+  expect(batteryOf([{ ...FIVE, percentUsed: 100 }, WEEK], 0, true)).toEqual({ used: 100, label: '5H' })
+  expect(batteryOf([FIVE], 0, true)).toEqual({ used: 71, label: '5H' })
   expect(batteryOf([{ ...FIVE, percentUsed: 98 }, { ...WEEK, percentUsed: 95 }], 0)).toEqual({ used: 98, label: '5H' })
   expect(batteryOf([{ kind: 'spend_limit', percentUsed: 130 }], 0)).toEqual({ used: 100, label: '' })
   // The five hours are over: nothing used yet.

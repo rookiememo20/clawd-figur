@@ -10,6 +10,9 @@ export type Claim = {
   days: number
   last: number
   best: number
+  // He speaks German there, and what the person has switched off.
+  isGerman: boolean
+  off: readonly string[]
 }
 
 // Older than this, the figure was closed or cannot see any more.
@@ -45,6 +48,8 @@ export const claimOf = (
     days: whole(all.days),
     last: whole(all.last),
     best: whole(all.best),
+    isGerman: all.isGerman === true,
+    off: Array.isArray(all.off) ? all.off.filter((one): one is string => typeof one === 'string') : [],
   }
 }
 

@@ -2,7 +2,7 @@ import type { SessionRateLimit } from 'claude-code'
 
 import type { Battery } from '../types'
 
-// The week takes over on his battery when it is nearly gone, and the hours not.
+// So high the week counts for a warning, whatever his battery shows.
 const WEEK_IS_HIGH = 90
 
 /** How much of a window is used in whole percent; nothing once it has begun anew. */
@@ -13,10 +13,11 @@ export const usedOf = (one: SessionRateLimit, now: number): number => {
   return Math.max(0, Math.min(100, Math.round(one.percentUsed)))
 }
 
-/** The five hours where the plan has them, else the week, else what there is. */
+/** The five hours or the week, as chosen, but the other one where only that is used up. */
 export const batteryOf = (
   limits: readonly SessionRateLimit[],
   now: number,
+  isWeek = false,
 ): Battery | null => {
   const of = (kind: string): Battery | undefined => {
     const one = limits.find(limit => limit.kind === kind)
@@ -26,19 +27,25 @@ export const batteryOf = (
   }
   const hours = of('five_hour')
   const week = of('seven_day')
-  if (hours !== undefined && week !== undefined) {
-    return week.used >= WEEK_IS_HIGH && week.used > hours.used ? week : hours
-  }
+  const [mine, other] = isWeek ? [week, hours] : [hours, week]
+  if (mine !== undefined && other !== undefined) return other.used >= 100 && mine.used < 100 ? other : mine
 
-  return hours ?? week ?? (limits[0] === undefined ? null : (of(limits[0].kind) ?? null))
+  return mine ?? other ?? (limits[0] === undefined ? null : (of(limits[0].kind) ?? null))
 }
 
-/** The five hours alone, until they begin anew: the chat may name only the week. */
-export const hoursOf = (
+/** Figures kept from an earlier session, as far as their windows still run. */
+export const limitsOf = (kept: unknown, now: number): readonly SessionRateLimit[] =>
+  Array.isArray(kept)
+    ? kept.filter(one => typeof one?.kind === 'string' && Number.isFinite(one.percentUsed) && Date.parse(one.resetsAt ?? '') > now)
+    : []
+
+/** One window alone, until it begins anew: the chat may name only the other. */
+export const windowOf = (
   limits: readonly SessionRateLimit[],
+  kind: 'five_hour' | 'seven_day',
   now: number,
 ): { used: number; ends: number } | undefined => {
-  const one = limits.find(limit => limit.kind === 'five_hour')
+  const one = limits.find(limit => limit.kind === kind)
   const ends = Date.parse(one?.resetsAt ?? '')
 
   return one !== undefined && ends > now ? { used: usedOf(one, now), ends } : undefined
@@ -51,8 +58,10 @@ export const levelAt = (
   limits: readonly SessionRateLimit[],
   now: number,
 ): 0 | 1 | 2 | undefined => {
-  const used = batteryOf(limits, now)?.used
-  if (used === undefined) return undefined
+  const hours = batteryOf(limits, now)?.used
+  if (hours === undefined) return undefined
+  const week = windowOf(limits, 'seven_day', now)?.used ?? 0
+  const used = week >= WEEK_IS_HIGH ? Math.max(hours, week) : hours
 
   return used >= 100 ? 2 : used >= HIGH ? 1 : 0
 }
