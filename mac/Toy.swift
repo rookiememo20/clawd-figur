@@ -99,6 +99,9 @@ struct Toy {
 
   var isHeld: Bool { phase == .held }
   var isGrabbed: Bool { grab != nil || hasCookie }
+  /// Pressed and not moved: held for a while it is meant for his menu.
+  var isPressed: Bool { grab?.isMoved == false && !hasCookie }
+  mutating func letBe() { grab = nil }
   /// Whether he needs the quick clock. Dizzy he stands still, but walks on after.
   var isMoving: Bool { (phase != .home && phase != .held) || game != nil }
   var beat: Int { tick - eatFrom }

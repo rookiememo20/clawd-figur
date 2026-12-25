@@ -17,6 +17,8 @@ struct Peek {
   private(set) var since: Double?
   private(set) var isTrial = false
   private(set) var news = News.done
+  /// How Claude's answer begins, or what it asks.
+  private(set) var words = ""
   private var last: [News: Double] = [:], behindSince: Double?, looked = 0.0
   private var before = Counts(), doubts = 0
   var isBehind: Bool { behindSince != nil }
@@ -57,7 +59,7 @@ struct Peek {
     return counts.asked > before.asked ? .asks : counts.failed > before.failed ? .failed : counts.done > before.done ? .done : nil
   }
 
-  mutating func call(_ news: News = .done, at now: Double, isTrial: Bool = false) {
+  mutating func call(_ news: News = .done, _ words: String = "", at now: Double, isTrial: Bool = false) {
     guard isTrial || (isBehind && now - (last[news] ?? -.infinity) >= news.again) else { return }
     if since != nil {
       // Already there he only takes up what matters more.
@@ -66,7 +68,7 @@ struct Peek {
     } else {
       since = now
     }
-    (self.news, self.isTrial) = (news, isTrial)
+    (self.news, self.words, self.isTrial) = (news, words, isTrial)
     if !isTrial { last[news] = now }
   }
 
@@ -112,8 +114,8 @@ struct Peek {
   mutating func leave() { (since, isTrial) = (nil, false) }
 }
 
-/// A note the mod in the Code tab leaves as there is news: an empty errand,
-/// only its time counts. A window wholly covered cannot be read, this can.
+/// A note the mod in the Code tab leaves as there is news: its time, and under
+/// it how the answer begins or what is asked. A window wholly covered cannot be read, this can.
 struct Note {
   static let folder = NSString(string: "~/.claude/clawd-figur/").expandingTildeInPath + "/"
   private var known: Date?
@@ -125,6 +127,12 @@ struct Note {
   }
   private var time: Date? { (try? FileManager.default.attributesOfItem(atPath: at))?[.modificationDate] as? Date }
 
+  /// What stands under the time.
+  var words: String {
+    let text = (try? String(contentsOfFile: at, encoding: .utf8)) ?? ""
+    return String(text.split(separator: "\n", maxSplits: 1).dropFirst().joined().prefix(160))
+  }
+
   /// Whether one came since the last time asked.
   mutating func isNew(at now: Date = Date()) -> Bool {
     guard let time, time != known else { return false }
@@ -135,9 +143,10 @@ struct Note {
 
 /// He at the edge of the screen, cut off by it, and what he says.
 final class PeekView: NSView {
+  static let size = NSSize(width: 320, height: 190)
   var shown = 0.0, tick = 0
   var costume = Costume.original
-  var news = News.done
+  var news = News.done, words = ""
   var onPress: (() -> Void)?
   override var isFlipped: Bool { true }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -153,12 +162,17 @@ final class PeekView: NSView {
     let middle = bounds.height - CGFloat(Peek.half)
     paint(Peek.lean(costume.dress(Scene.blocks(news.mood, tick), tick), shown), 1, at: NSPoint(x: bounds.width, y: middle))
     guard shown == 1 else { return }
-    let words = NSAttributedString(
+    let all = NSMutableAttributedString(
       string: news.text, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white])
-    let size = words.size()
+    if !words.isEmpty {
+      all.append(NSAttributedString(
+        string: "\n" + words, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor(white: 0.85, alpha: 1)]))
+    }
+    let most = all.boundingRect(with: NSSize(width: bounds.width - 24, height: 80), options: .usesLineFragmentOrigin).size
+    let size = NSSize(width: most.width.rounded(.up), height: most.height.rounded(.up))
     let box = NSRect(x: bounds.width - size.width - 20, y: middle - CGFloat(Peek.head) - size.height - 8, width: size.width + 14, height: size.height + 6)
     NSColor(white: 0.1, alpha: 0.9).setFill()
     NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6).fill()
-    words.draw(at: NSPoint(x: box.minX + 7, y: box.minY + 3))
+    all.draw(with: NSRect(x: box.minX + 7, y: box.minY + 3, width: size.width, height: size.height), options: .usesLineFragmentOrigin)
   }
 }

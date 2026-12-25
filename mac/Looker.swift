@@ -12,7 +12,7 @@ final class Looker {
   private var pid: pid_t = 0
   private var looks = 0
   private var noticesFor: String?
-  private var notices = (isSpent: false, isCompacting: false, used: Int?.none)
+  private var notices = (isSpent: false, isCompacting: false, used: Int?.none, isAway: false)
 
   static var isTrusted: Bool { AXIsProcessTrusted() }
 
@@ -41,6 +41,7 @@ final class Looker {
     var sight = Sight()
     if let url: URL = value(area, kAXURLAttribute) {
       sight.page = url.path.isEmpty ? "/" : url.path
+      if Bookmark.link(sight.page) != nil { sight.title = value(area, kAXTitleAttribute) ?? "" }
     }
 
     var texts = search(area, "AXTextFieldSearchKey", 20)
@@ -51,6 +52,8 @@ final class Looker {
       texts = all.filter { ["AXTextArea", "AXTextField"].contains(value($0, kAXRoleAttribute) ?? "") }
       buttons = all.filter { value($0, kAXRoleAttribute) == "AXButton" }
     }
+    // A preview inside the chat's page brings fields of its own.
+    texts = texts.filter { !isForeign($0, in: area) }
     let shown = buttons.compactMap { one -> (AXUIElement, Composer.Button)? in
       guard let box = frame(one), box.width > 0, box.height > 0 else { return nil }
       return (one, (name(one), box))
@@ -89,8 +92,22 @@ final class Looker {
     sight.isSpent = notices.isSpent
     sight.isCompacting = notices.isCompacting
     sight.used = sight.used ?? notices.used
+    sight.isAway = notices.isAway || near.contains { one in Words.isAway(one.name) && field.map { Composer.isUnder(one.frame, $0) } == true }
 
     return sight
+  }
+
+  /// In a page within this one that is no chat. By what holds it, not by place: the chat scrolls such pages under its box.
+  private func isForeign(_ element: AXUIElement, in area: AXUIElement) -> Bool {
+    var one = element
+    for _ in 0..<80 {
+      guard let above: AXUIElement = value(one, kAXParentAttribute), !CFEqual(above, area) else { return false }
+      if value(above, kAXRoleAttribute) == "AXWebArea" {
+        return !WebPage(url: value(above, kAXURLAttribute), frame: .zero).isChat
+      }
+      one = above
+    }
+    return false
   }
 
   /// The places of what holds it, from the inside out.
@@ -112,7 +129,7 @@ final class Looker {
   }
 
   /// Limit notices count only at the message box: in a message they are talk.
-  private func readNotices(_ area: AXUIElement, _ field: CGRect?) -> (Bool, Bool, Int?) {
+  private func readNotices(_ area: AXUIElement, _ field: CGRect?) -> (Bool, Bool, Int?, Bool) {
     var used: Int?
     func has(_ words: [String], _ test: (String, CGRect) -> Bool) -> Bool {
       words.contains { word in
@@ -135,7 +152,23 @@ final class Looker {
       used = used ?? Words.usedNotice(said)
       return Words.isLimit(said)
     }
-    return (isSpent, has(["compact", "komprimier", "compatta", "compression", "圧縮", "압축", "memadatkan", "संक्षिप्त"]) { said, _ in Words.isCompacting(said) }, used)
+    return (isSpent, has(["compact", "komprimier", "compatta", "compression", "圧縮", "압축", "memadatkan", "संक्षिप्त"]) { said, _ in Words.isCompacting(said) }, used,
+      has(["remote control", "cloud", "ssh", "wsl"]) { said, box in Words.isAway(said) && field.map { Composer.isUnder(box, $0) } == true })
+  }
+
+  /// The text marked in the program in front, where that tells it.
+  static func marked() -> String? {
+    guard isTrusted else { return nil }
+    let all = AXUIElementCreateSystemWide(), eyes = Looker()
+    AXUIElementSetMessagingTimeout(all, 1)
+    guard let one: AXUIElement = eyes.value(all, kAXFocusedUIElementAttribute) else { return nil }
+    if let text: String = eyes.value(one, kAXSelectedTextAttribute), !text.isEmpty { return text }
+    // A web page tells it another way.
+    var range: CFTypeRef?, text: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(one, "AXSelectedTextMarkerRange" as CFString, &range) == .success, let range,
+      AXUIElementCopyParameterizedAttributeValue(one, "AXStringForTextMarkerRange" as CFString, range, &text) == .success
+    else { return nil }
+    return (text as? String).flatMap { $0.isEmpty ? nil : $0 }
   }
 
   /// Where the things on the desktop lie, not what they are.
@@ -193,25 +226,24 @@ final class Looker {
     return all
   }
 
-  /// The largest web page in the window; its title bar can be one of its own.
+  /// The chat's web page in the window; its title bar and a preview can be pages of their own.
   private func findArea(_ app: AXUIElement) -> AXUIElement? {
     guard
       let window: AXUIElement = value(app, kAXFocusedWindowAttribute)
         ?? value(app, kAXMainWindowAttribute)
     else { return nil }
     var queue = [window], seen = 0
-    var best: (element: AXUIElement, size: CGFloat)?
+    var found: [(element: AXUIElement, page: WebPage)] = []
     while !queue.isEmpty && seen < 600 {
       let one = queue.removeFirst()
       seen += 1
       if value(one, kAXRoleAttribute) == "AXWebArea" {
-        let size = frame(one).map { $0.width * $0.height } ?? 0
-        if size > best?.size ?? 0 { best = (one, size) }
+        if let box = frame(one), box.width * box.height > 0 { found.append((one, WebPage(url: value(one, kAXURLAttribute), frame: box))) }
       } else {
         queue += children(one)
       }
     }
-    return best?.element
+    return WebPage.main(found.map(\.page)).map { found[$0].element }
   }
 
   private func search(

@@ -3,7 +3,7 @@ import Foundation
 enum Season: String, CaseIterable { case winter, spring, summer, autumn }
 enum Part { case morning, day, night }
 /// What stands on the ground beside him.
-enum Thing { case pet, gift, pumpkin }
+enum Thing { case pet, paper, gift, pumpkin }
 
 /// What is in his present of the day.
 enum Accessory: Int, CaseIterable {
@@ -33,6 +33,8 @@ struct Extras {
   /// 1 an egg, 2 a chick, 3 a bird; 0 none yet.
   var pet = 0
   var hasGift = false, hasPumpkin = false
+  /// Something to click: a file that was made, or the next task.
+  var hasPaper = false
   /// Music plays on this Mac.
   var hasMusic = false
   var accessory: Accessory?
@@ -42,7 +44,8 @@ struct Extras {
   /// Left of the focus time, 0 outside it.
   var minutes = 0
 
-  var yard: [Thing] { (pet > 0 ? [.pet] : []) + (hasGift ? [.gift] : []) + (hasPumpkin ? [.pumpkin] : []) }
+  /// There is room for three.
+  var yard: [Thing] { Array(((pet > 0 ? [.pet] : []) + (hasPaper ? [.paper] : []) + (hasGift ? [.gift] : []) + (hasPumpkin ? [.pumpkin] : [])).prefix(3)) }
 }
 
 extension Scene {
@@ -177,6 +180,10 @@ extension Scene {
         rect(0, 17, 7, 5, red), rect(0, 16, 7, 2, 0xff7a80), rect(3, 16, 1, 6, yellow),
         rect(1, 14, 2, 2, yellow), rect(4, 14, 2, 2, yellow),
       ].moved(t < 6 ? t % 2 : 0, t < 6 && t % 3 == 1 ? -1 : 0)
+    case .paper:
+      return [
+        rect(0, 12, 7, 10, white), rect(5, 12, 2, 2, smoke), rect(1, 15, 5, 1, blue), rect(1, 17, 5, 1, slate), rect(1, 19, 3, 1, slate),
+      ].moved(0, tick / 6 % 2 == 0 ? 0 : -1)
     case .pumpkin:
       let glow = tick % 9 == 4 ? 0xffe89a : yellow
       return [

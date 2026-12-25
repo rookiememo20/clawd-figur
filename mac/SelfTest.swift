@@ -64,6 +64,18 @@ func selfTest() {
     failed += 1
     print("FAIL Chatname in der Seitenleiste")
   }
+  // A preview beside the chat, larger than it and on the same site.
+  func page(_ url: String, _ x: CGFloat, _ width: CGFloat) -> WebPage { WebPage(url: URL(string: url), frame: CGRect(x: x, y: 40, width: width, height: 960)) }
+  let talk = page("https://claude.ai/chat/a", 0, 700), art = page("https://claude.ai/code/artifact/b", 700, 1300)
+  let shell = page("file:///app/index.html", 0, 2000), strange = page("https://x.claudeusercontent.com/", 700, 1300)
+  check("größeres Artefakt neben dem Chat", WebPage.main([shell, art, talk]) == 2 && WebPage.main([talk, strange, shell]) == 0, true)
+  check("Artefakt über dem ganzen Chat", WebPage.main([talk, page("https://claude.ai/artifact/b", 0, 2000)]) == 1, true)
+  check("ohne Chat die größte", WebPage.main([strange, shell]) == 1 && WebPage.main([]) == nil, true)
+  check("Artefakt ist keine Sitzung", Words.isCode("/code/artifact/b") || !Words.isCode("/code") || !Words.isCode("/code/artifact-idee"), false)
+  let chatField = CGRect(x: 40, y: 900, width: 560, height: 30)
+  let beside = Composer.find([CGRect(x: 800, y: 950, width: 900, height: 30), chatField],
+    [("Diktieren", CGRect(x: 610, y: 900, width: 30, height: 30)), ("Senden", CGRect(x: 1710, y: 950, width: 30, height: 30))])
+  check("leeres Chatfeld gegen Artefakt mit Senden", beside?.field == chatField && beside?.side.count == 1, true)
   // Measured in the Code tab, with a mod's bar over the box and a chat beside it.
   let left = CGRect(x: 364, y: 884, width: 451, height: 21), right = CGRect(x: 908, y: 884, width: 546, height: 21)
   let two = Composer.find([left, right], [("Mit Claude sprechen", CGRect(x: 715, y: 880, width: 28, height: 28)),
@@ -159,8 +171,22 @@ func selfTest() {
   chatBox.see(withBox)
   check("Chat wieder da: er kommt zurück", chatBox.isGone || chatBox.isUnsure, false)
   chatBox.see(hidden)
-  chatBox.see(Sight(page: "/epitaxy/local_1"))
-  check("im Code-Tab entscheidet das nicht", chatBox.isGone, false)
+  let code = "/epitaxy/local_12345678"
+  for (page, isAway, want) in [("/epitaxy/session_01A", false, true), ("/code/cse_1", false, true), (code, true, true), (code, false, false), ("/settings", true, false), ("/code/artifact/b", true, false)] {
+    var there = Place()
+    there.see(page, isAway: isAway, at: 10)
+    check("läuft woanders: \(page) \(isAway)", there.isChat(at: 10), want)
+  }
+  check("Schild unter dem Feld", Words.isAway("Remote Control") && Words.isAway("Umgebung: WSL") && !Words.isAway("Lokal") && !Words.isAway("Remote-Team"), true)
+  var codeBox = Sight(page: code)
+  codeBox.corner = withBox.corner
+  chatBox.see(codeBox)
+  for _ in 0..<5 { chatBox.see(Sight(page: code), isAsking: true) }
+  check("Code-Tab fragt etwas: das zählt nicht", chatBox.isGone || chatBox.isUnsure, false)
+  for _ in 0..<2 { chatBox.see(Sight(page: code)) }
+  check("Bild groß über dem Code-Tab: er geht gleich", chatBox.isGone, true)
+  chatBox.see(codeBox)
+  check("Bild wieder zu: er kommt zurück", chatBox.isGone, false)
   chatBox.see(withBox)
   let other = Sight(page: "/chat/b")
   for _ in 0..<3 { chatBox.see(other) }
@@ -195,5 +221,6 @@ func selfTest() {
   check("alle in der Reihe", Costume.inTurn.map(\.id).suffix(6).joined(separator: " ") == "boxer weihnachten pirat silvester astronaut detektiv" && Costume.inTurn.count == 11, true)
   check("kein Name vor dem Tag", Costume.dressed.filter { $0.opening() != nil }.allSatisfy { $0.riddle.hasPrefix("???") }, true)
   failed += toyTest()
+  failed += usefulTest()
   print(failed == 0 ? "ALLES OK" : "\(failed) FEHLER")
 }

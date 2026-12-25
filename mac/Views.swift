@@ -261,11 +261,12 @@ func snapshotLeash(to path: String) {
 /// How he looks in from the side, on his way and there.
 func snapshotPeek(to path: String) {
   let worn = [Costume.original, .named("gogh"), .named("code"), .named("mechanik"), .named("mathe"), .named("gold")]
-  let sheet = NSView(frame: NSRect(x: 0, y: 0, width: worn.count * 240, height: 2 * 156))
+  let sheet = NSView(frame: NSRect(x: 0, y: 0, width: worn.count * 330, height: 2 * 198))
   for (i, costume) in worn.enumerated() {
     for row in 0..<2 {
-      let one = PeekView(frame: NSRect(x: i * 240, y: row * 156, width: 230, height: 148))
+      let one = PeekView(frame: NSRect(origin: NSPoint(x: i * 330, y: row * 198), size: PeekView.size))
       (one.costume, one.news, one.shown, one.tick) = (costume, News(rawValue: i)!, row == 1 ? 1 : 0.5, row * 2)
+      one.words = i == 5 ? "Soll ich die alte Datei löschen?" : i == 0 ? "Alle Tests laufen durch. Ich habe die Rechnung in der Tabelle geprüft und zwei Zahlen verbessert, die vorher nicht zur Summe gepasst haben. Schau bitte noch …" : ""
       sheet.addSubview(one)
     }
   }

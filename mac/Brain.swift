@@ -13,6 +13,12 @@ struct Brain {
   private var base = Mood.idle
   private var lastWork = 0.0
   private(set) var isBusy = false
+  /// Whether this answer was seen from its start, and nothing held it up.
+  private var isWhole = false, hasSeenRest = false
+  /// How long the answer took that ended with the last look.
+  private(set) var took: Double?
+  /// For how long Claude has been at this answer, as far as that is known.
+  func busy(at now: Double) -> Double? { isBusy && isWhole && now - lastWork < 5 ? now - busySince : nil }
   private var hasFailed = false
   private var hadError = false
   private var page: String?
@@ -53,10 +59,11 @@ struct Brain {
 
   /// Where the mod tells of the session, it also counts and reacts.
   mutating func see(_ seen: Sight, at now: Double, isTold: Bool = false) {
+    took = nil
     // Leaving a running chat for another is not the end of its answer.
     if seen.page != page {
       if let page, page != "/new", page != "/" {
-        isBusy = false
+        (isBusy, hasSeenRest) = (false, false)
         // Nor is an error that stood there before a new fright.
         hadError = seen.hasError
       }
@@ -69,11 +76,15 @@ struct Brain {
       if !isBusy {
         hasFailed = false
         busySince = now
+        isWhole = hasSeenRest
       }
       isBusy = true
       lastWork = now
       quietSince = now
     }
+    // Waiting for the person is not Claude's time.
+    if base == .wave { isWhole = false }
+    if base == .idle { hasSeenRest = true }
     isSpent = seen.isSpent
     // An answer cut off by the limit is nothing to cheer.
     if isSpent { hasFailed = true }
@@ -88,6 +99,8 @@ struct Brain {
       if now - lastWork < Brain.doneAfter {
         base = .work
       } else {
+        // Not looked at for a while, nobody knows when it ended.
+        if isWhole && !hasFailed && now - lastWork < 5 { took = lastWork - busySince }
         isBusy = false
         quietSince = now
         if !hasFailed && !isTold {
@@ -166,15 +179,16 @@ struct Brain {
   }
 }
 
-/// Where he is needed: in a chat, or in a session of the Code tab whose mod has
-/// given him over. Unknown counts as no, or he could be there twice.
+/// Where he is needed: in a chat, in a session that runs on another computer, so
+/// no mod here knows it, or in one of the Code tab whose mod has given him over.
+/// Unknown counts as no, or he could be there twice.
 struct Place {
   private var isChat = false, code: String?
   private var seenAt = -Double.infinity
 
-  mutating func see(_ page: String?, at now: Double) {
+  mutating func see(_ page: String?, isAway: Bool = false, at now: Double) {
     guard let page else { return }
-    isChat = Words.isChat(page)
+    isChat = Words.isChat(page) || (Words.isCode(page) && (isAway || Words.isElsewhere(page)))
     code = Words.session(page)
     seenAt = now
   }
@@ -186,17 +200,19 @@ struct Place {
 }
 
 /// Whether the chat in front shows its message box. With a file opened over
-/// the whole window the chat is hidden: then he has no place to stand on.
+/// the whole window, or a picture shown large, the chat is hidden: then he has
+/// no place to stand on.
 struct ChatBox {
   private var misses = 0
   /// The chat that had its box when last seen.
   private var home: String?, page: String?
 
   /// A look that read nothing says nothing; a page that is no chat has no say.
-  mutating func see(_ sight: Sight?) {
+  /// While the Code tab asks something, the question stands where the box was.
+  mutating func see(_ sight: Sight?, isAsking: Bool = false) {
     guard let sight, let page = sight.page else { return }
     self.page = page
-    guard Words.isChat(page), sight.corner == nil else { return (misses, home) = (0, page) }
+    guard Words.isChat(page) || Words.isCode(page), sight.corner == nil, !isAsking else { return (misses, home) = (0, page) }
     misses += 1
   }
 
@@ -218,6 +234,10 @@ struct Sight {
   /// Which limit it is: "5H", "WEEK", or nothing where the page does not say.
   var limit = "5H"
   var page: String?
+  /// The label under the message box says that the session runs on another computer.
+  var isAway = false
+  /// The page's title, read only where it can be bookmarked.
+  var title = ""
   /// The names of the buttons at the message box, to tell what was missed.
   var nearby: [String] = []
   /// The message box's top right corner, in screen points, y down.

@@ -13,8 +13,8 @@ cat > "$app/Contents/Info.plist" <<'P'
   <key>CFBundleName</key><string>Clawd-Figur</string>
   <key>CFBundleExecutable</key><string>Clawd-Figur</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.16.3</string>
-  <key>CFBundleVersion</key><string>41</string>
+  <key>CFBundleShortVersionString</key><string>0.20.1</string>
+  <key>CFBundleVersion</key><string>51</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
 </dict></plist>

@@ -10,13 +10,19 @@ struct Told {
 
   var at = 0.0
   /// The mod has stepped back; he was sent away there; something asks the person.
-  var isHis = false, isGone = false, isAsking = false
+  var isHis = false, isGone = false, isAsking = false, isBusy = false
   var mood = Mood.idle
   var words = ""
   var helpers: [Helper] = []
   var used: Int?, limit = "5H"
   /// The five hours alone, and when they begin anew.
   var hours: (used: Int, ends: Double)?
+  /// The same for the week.
+  var week: (used: Int, ends: Double)?
+  /// How full the chat is in percent, and the folder it works in.
+  var context: Int?, folder = ""
+  /// The last files made there, the newest first, how many of them in this turn, and the last sign of work.
+  var files: [String] = [], made = 0, active = 0.0
   /// All tasks done in the Code tab, as the mod counts them.
   var tasks = 0
   var look = Look()
@@ -45,9 +51,17 @@ struct Told {
     }
     used = (all["used"] as? Int).flatMap { 0...100 ~= $0 ? $0 : nil }
     if let one = all["limit"] as? String, ["WEEK", ""].contains(one) { limit = one }
-    if let one = all["hours"] as? [String: Any], let used = one["used"] as? Int, 0...100 ~= used, let ends = one["ends"] as? Double {
-      hours = (used, ends / 1000)
+    func window(_ name: String) -> (used: Int, ends: Double)? {
+      guard let one = all[name] as? [String: Any], let used = one["used"] as? Int, 0...100 ~= used, let ends = one["ends"] as? Double else { return nil }
+      return (used, ends / 1000)
     }
+    (hours, week) = (window("hours"), window("week"))
+    isBusy = all["isBusy"] as? Bool ?? false
+    context = (all["context"] as? Int).flatMap { 0...100 ~= $0 ? $0 : nil }
+    folder = String((all["folder"] as? String ?? "").prefix(40))
+    files = (all["files"] as? [Any] ?? []).prefix(5).compactMap { $0 as? String }
+    made = max(0, all["made"] as? Int ?? 0)
+    active = (all["active"] as? Double ?? 0) / 1000
     tasks = min(max(0, all["tasks"] as? Int ?? 0), 1_000_000)
     if let one = all["look"] as? [String: Any] {
       look.season = (one["season"] as? String).flatMap(Season.init)
@@ -60,31 +74,40 @@ struct Told {
     }
   }
 
+  static func all(in folder: String = Told.folder) -> [String: Told] {
+    let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }
+    return names.reduce(into: [:]) { $0[$1] = Told.of($1, in: folder) }
+  }
   static func of(_ session: String, in folder: String = Told.folder) -> Told? {
     FileManager.default.contents(atPath: folder + session + ".json").flatMap(Told.init)
   }
 
-  /// The five hours as any session last had them. Within one window they only
+  /// Claude's last answer there, as the mod keeps it to be read aloud.
+  static func answer(_ session: String, in folder: String = Told.folder) -> String? { try? String(contentsOfFile: folder + session + ".txt", encoding: .utf8) }
+
+  /// The five hours, or the week, as any session last had them. Within one window they only
   /// grow, so the highest figure of the last window is the newest.
-  static func hours(in folder: String = Told.folder, at now: Double) -> Int? {
+  static func hours(in folder: String = Told.folder, at now: Double, isWeek: Bool = false) -> (used: Int, ends: Double)? {
     let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
-    let all = names.filter { $0.hasSuffix(".json") }.compactMap { Told.of(String($0.dropLast(5)), in: folder)?.hours }
-      .filter { $0.ends > now && $0.ends < now + 6 * 3600 }
+    let all = names.filter { $0.hasSuffix(".json") }.compactMap { Told.of(String($0.dropLast(5)), in: folder) }.compactMap { isWeek ? $0.week : $0.hours }
+      .filter { $0.ends > now && $0.ends < now + (isWeek ? 8 * 86_400 : 6 * 3600) }
     guard let last = all.map(\.ends).max() else { return nil }
-    return all.filter { $0.ends > last - 600 }.map(\.used).max()
+    return all.filter { $0.ends > last - 600 }.max { $0.used < $1.used }
   }
 
-  /// The five hours where they are known, unless the week is nearly gone.
-  static func shown(_ last: (percent: Int, limit: String)?, _ hours: Int?) -> (percent: Int, limit: String)? {
-    guard let hours else { return last }
-    if let last, last.limit == "5H" || last.limit == "WEEK" && last.percent >= 90 && last.percent > hours { return last }
-    return (hours, "5H")
+  /// The five hours or the week, as chosen, but the other one where only that is used up.
+  static func shown(_ last: (percent: Int, limit: String)?, hours: Int?, week: Int?, isWeek: Bool) -> (percent: Int, limit: String)? {
+    func one(_ limit: String, _ told: Int?) -> (percent: Int, limit: String)? { last?.limit == limit ? last : told.map { ($0, limit) } }
+    let both = (one("5H", hours), one("WEEK", week)), (mine, other) = isWeek ? (both.1, both.0) : both
+    guard let mine else { return last ?? other }
+    if let other, other.percent >= 100, mine.percent < 100 { return other }
+    return mine
   }
 
   /// Sessions not heard of for days leave nothing behind.
   static func tidy(_ folder: String = Told.folder, at now: Date = Date()) {
     let files = FileManager.default
-    for name in (try? files.contentsOfDirectory(atPath: folder)) ?? [] where name.hasPrefix("local_") && name.hasSuffix(".json") {
+    for name in (try? files.contentsOfDirectory(atPath: folder)) ?? [] where name.hasPrefix("local_") && (name.hasSuffix(".json") || name.hasSuffix(".txt")) {
       let time = (try? files.attributesOfItem(atPath: folder + name))?[.modificationDate] as? Date
       if let time, now.timeIntervalSince(time) > 3 * 86_400 { try? files.removeItem(atPath: folder + name) }
     }
@@ -100,12 +123,12 @@ struct Claim {
   init(at path: String = Note.folder + "app") { self.path = path }
 
   /// Where Claude keeps nothing, there is no mod to tell.
-  mutating func hold(isOut: Bool, _ progress: Progress, at now: Double) {
+  mutating func hold(isOut: Bool, _ progress: Progress, off: [Kit] = [], at now: Double) {
     if let told, told.isOut == isOut, now - told.at < Claim.every, now >= told.at { return }
     told = (now, isOut)
     let all: [String: Any] = [
       "at": (now * 1000).rounded(), "isOut": isOut, "tasks": progress.tasks, "days": progress.days, "last": progress.last,
-      "best": progress.best,
+      "best": progress.best, "isGerman": isGerman, "off": off.map(\.rawValue),
     ]
     let folder = (path as NSString).deletingLastPathComponent, home = (folder as NSString).deletingLastPathComponent
     guard FileManager.default.fileExists(atPath: home), let data = try? JSONSerialization.data(withJSONObject: all) else { return }
@@ -171,7 +194,12 @@ struct Crew {
 }
 
 extension Words {
-  static func isCode(_ page: String) -> Bool { matches("^/(epitaxy|code)(/|$)", page) }
+  /// An artifact lies under the same address, but is no session.
+  static func isCode(_ page: String) -> Bool { matches("^/(epitaxy|code)(/(?!artifacts?(/|$))|$)", page) }
+  /// The id in the address: local_ runs on this computer, session_ and cse_ do not.
+  static func isElsewhere(_ page: String) -> Bool { matches("^/(epitaxy|code)/(session|cse)_", page) }
+  /// The label under the message box, for those whose ids are local. Some carry a title: "Umgebung: WSL".
+  static func isAway(_ label: String) -> Bool { matches(#"^([^:]{1,30}: ?)?(remote control|cloud|ssh|wsl)\b"#, label) }
   /// The id of the session in front, where it runs on this computer.
   static func session(_ page: String) -> String? {
     guard matches("^/(epitaxy|code)/local_[\\w-]{8,80}(/|$)", page) else { return nil }

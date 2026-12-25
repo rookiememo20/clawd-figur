@@ -1,5 +1,6 @@
 import AppKit
 import ServiceManagement
+import UniformTypeIdentifiers
 
 let claudeId = "com.anthropic.claudefordesktop"
 let pixel: CGFloat = 4
@@ -21,11 +22,14 @@ final class HintView: NSTextField {
 }
 
 final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-  /// High enough for a battery over a hat.
-  private static let room = NSSize(width: 230, height: 148)
+  /// High enough for a battery over a hat, and wide enough for what he says, however small he is.
+  private var room: NSSize { NSSize(width: 300 / min(1, zoom), height: 148) }
+  /// How large he is; all lengths of his are counted in his own points.
+  private var zoom = CGFloat(UserDefaults.standard.object(forKey: "zoom") as? Double ?? 1)
+  static let zooms: [(CGFloat, String)] = [(0.75, local("Small", "Klein")), (1, local("Normal", "Normal")), (1.5, local("Large", "Groß"))]
   private static let usageFor = 1800.0, sayFor = 3.5
 
-  private let view = FigureView(frame: NSRect(origin: .zero, size: Delegate.room))
+  private let view = FigureView(frame: .zero)
   private let yard = YardView(frame: NSRect(origin: .zero, size: YardView.size))
   private let ball = BallView(frame: NSRect(x: 0, y: 0, width: BallView.side, height: BallView.side))
   private let eyes = DispatchQueue(label: "look", qos: .utility)
@@ -47,7 +51,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var claim = Claim(), footing = Footing()
   /// Tried on for a moment: what he wore before, and until when.
   private var trying: (before: Costume, until: Double)?
-  private let guest = PeekView(frame: NSRect(origin: .zero, size: Delegate.room))
+  private let guest = PeekView(frame: NSRect(origin: .zero, size: PeekView.size))
   private var peek = Peek(), meter = Meter()
   private var notes = News.allCases.map { (news: $0, note: Note(at: Note.folder + $0.file)) }
   private var isSilent = UserDefaults.standard.bool(forKey: "isSilent")
@@ -71,9 +75,29 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// How much of which limit is used in percent, and when that was read.
   private var usage: (percent: Int, limit: String, at: Double)?
   /// The five hours as the Code tab knows them, looked up now and then.
-  private var fiveHours: Int?, fiveHoursAt = 0.0
+  private var fiveHours: (used: Int, ends: Double)?, week: (used: Int, ends: Double)?, fiveHoursAt = 0.0
+  /// Whether his battery shows the week and not the five hours.
+  private var isWeek = UserDefaults.standard.bool(forKey: "isWeek")
+  /// The five hours he has warned of, and whether he has said how long this answer may take.
+  private var warnedFor = 0.0, hasGuessed = false
+  private var share = Share(kept: UserDefaults.standard.string(forKey: "weekShare")), sessions = Sessions(), long = Long()
+  /// The titles of the Code tab's sessions as they were in front.
+  private var names = UserDefaults.standard.dictionary(forKey: "chatNames") as? [String: String] ?? [:]
+  private var statusAt = 0.0, failed = 0, isQuizzing = false
+  /// What he holds out, and until when; and whether the session in front was at work.
+  private var sheet: (file: String?, until: Double) = (nil, 0), wasBusy: String?
+  /// News kept back while the person studies.
+  private var missed: [News] = []
+  private var shortcut: Shortcut!, isKeyOff = UserDefaults.standard.bool(forKey: "isKeyOff"), asked = ""
   private var batteryUntil = 0.0
   private var speech: (text: String, until: Double?)?
+  private let voice = Voice()
+  /// What a new person is told, one after the other; and whether his menu outlived the hand that opened it.
+  private var tour: [String] = [], isLetGo = false
+  private static let tour = [
+    local("Hi, I am Clawd!", "Hallo, ich bin Clawd!"), local("Hold me down: my menu", "Halt mich gedrückt: mein Menü"),
+    local("Right-click: costumes and more", "Rechtsklick: Kostüme und mehr"), local("Drag me up and let go", "Zieh mich hoch und lass los"),
+  ]
   private var isLooking = false
   private var icons: [CGRect] = [], isFindingIcons = false
   /// All windows as he was taken by the hand.
@@ -92,7 +116,15 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var isStill: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
   func applicationDidFinishLaunching(_ note: Notification) {
-    let all = NSView(frame: NSRect(origin: .zero, size: Delegate.room))
+    // Without it ⌘V does nothing where he asks for a text.
+    let bar = NSMenu(), edit = NSMenu()
+    for (name, what, key) in [("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select all", "selectAll:", "a")] {
+      edit.addItem(withTitle: name, action: Selector((what)), keyEquivalent: key)
+    }
+    bar.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = edit
+    NSApp.mainMenu = bar
+    let all = NSView(frame: NSRect(origin: .zero, size: room))
+    all.autoresizesSubviews = false
     all.addSubview(view)
     all.addSubview(hint)
     panel = Pane(all)
@@ -102,8 +134,16 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     crewPanel = Pane(crew)
     leashPanel = Pane(lead)
     yard.hasLeash = true
+    fit()
+    // Who has him already is told only what is new.
+    if !UserDefaults.standard.bool(forKey: "hasTour") { tour = UserDefaults.standard.integer(forKey: "tasks") == 0 ? Delegate.tour : [Delegate.tour[1]] }
     Told.tidy()
-    guest.onPress = { [weak self] in self?.toClaude() }
+    guest.onPress = { [weak self] in
+      guard let self else { return }
+      let link = peek.news == .fresh && Kit.resume.isOn() ? lastChat?.link : nil
+      toClaude()
+      if let link { openFile(link) }
+    }
 
     view.costume = Costume.named(UserDefaults.standard.string(forKey: costumeKey))
     if view.costume.needs > progress.level || !view.costume.isOpen() { view.costume = .original }
@@ -114,6 +154,9 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     item.button?.toolTip = "Clawd-Figur"
     item.menu = NSMenu()
     item.menu?.delegate = self
+
+    shortcut = Shortcut { [weak self] in self?.offerToAsk() }
+    shortcut.turn(!isKeyOff)
 
     let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in self?.step() }
     RunLoop.main.add(timer, forMode: .common)
@@ -130,6 +173,16 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillTerminate(_ note: Notification) { claim.drop() }
 
+  /// Every window of his as large as he is.
+  private func fit() {
+    let sizes = [(panel!, room), (yardPanel!, YardView.size), (ballPanel!, NSSize(width: BallView.side, height: BallView.side)), (crewPanel!, CrewView.size), (leashPanel!, NSSize(width: Leash.side, height: Leash.side))]
+    for (one, size) in sizes {
+      one.setContentSize(NSSize(width: size.width * zoom, height: size.height * zoom))
+      one.contentView?.setBoundsSize(size)
+    }
+    view.setFrameSize(room)
+  }
+
   // MARK: pointer
 
   private func listen() {
@@ -138,6 +191,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       guard let self else { return }
       boxes = windows()
       toy.press(spot(), mood)
+      perform(#selector(openHeld), with: nil, afterDelay: 0.5, inModes: [.common])
     }
     view.onDrag = { [weak self] in
       guard let self else { return }
@@ -149,6 +203,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     view.onRelease = { [weak self] in
       guard let self else { return }
+      NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(openHeld), object: nil)
       letGo()
       brain.wake(at: now)
       hurry()
@@ -164,6 +219,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     yard.onPress = { [weak self] one in
       switch one {
       case .gift: self?.unwrap()
+      case .paper: self?.takeSheet()
       case .pet: if self?.leash.isAtRest == true { self?.hop = 8 }
       case .pumpkin: break
       }
@@ -180,7 +236,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// The pointer, counted to the left and up from his place.
   private func spot() -> CGPoint {
     let at = NSEvent.mouseLocation
-    return CGPoint(x: home.x - at.x, y: at.y - home.y)
+    return CGPoint(x: (home.x - at.x) / zoom, y: (at.y - home.y) / zoom)
   }
 
   /// Lets a press through to Claude wherever it is not meant for him.
@@ -198,12 +254,12 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let top = NSScreen.screens.first?.frame.height ?? 0
     func part(_ one: NSScreen) -> NSRect { openPart(of: one.frame, visible: one.visibleFrame, under: boxes, top: top) }
     func on(_ at: NSPoint) -> NSRect? { NSScreen.screens.first { NSMouseInRect(at, $0.frame, false) }.map(part) }
-    let own = on(NSPoint(x: home.x - Toy.width / 2, y: home.y + 20)) ?? (panel.screen ?? NSScreen.main).map(part) ?? .zero
+    let own = on(NSPoint(x: home.x - Toy.width * zoom / 2, y: home.y + 20 * zoom)) ?? (panel.screen ?? NSScreen.main).map(part) ?? .zero
     let tall = used == nil ? Toy.height : CGFloat(14 + Scene.batteryHeight) * pixel
     func limits(_ all: NSRect) -> Toy.Limits {
       Toy.Limits(
-        left: home.x - Toy.width - all.minX, right: home.x - all.maxX, up: all.maxY - tall - home.y,
-        down: all.minY - home.y)
+        left: (home.x - all.minX) / zoom - Toy.width, right: (home.x - all.maxX) / zoom, up: (all.maxY - home.y) / zoom - tall,
+        down: (all.minY - home.y) / zoom)
     }
     let here = on(at) ?? own
     return (limits(here), here == own ? nil : limits(own))
@@ -234,7 +290,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let boxes = windows(), top = NSScreen.screens.first?.frame.height ?? 0
     let open = icons.filter { one in !boxes.contains { $0.contains(CGPoint(x: one.midX, y: one.midY)) } }
     return (open + (sight?.low ?? [])).map {
-      Toy.Hurdle(left: home.x - $0.minX, right: home.x - $0.maxX, top: top - $0.minY - home.y, bottom: top - $0.maxY - home.y)
+      Toy.Hurdle(left: (home.x - $0.minX) / zoom, right: (home.x - $0.maxX) / zoom, top: (top - $0.minY - home.y) / zoom, bottom: (top - $0.maxY - home.y) / zoom)
     }
   }
 
@@ -242,7 +298,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func ledges() -> [Toy.Ledge] {
     let top = NSScreen.screens.first?.frame.height ?? 0
     return (tops(windows()) + (sight?.side ?? [])).map {
-      Toy.Ledge(left: home.x - $0.minX, right: home.x - $0.maxX, y: top - $0.minY - home.y)
+      Toy.Ledge(left: (home.x - $0.minX) / zoom, right: (home.x - $0.maxX) / zoom, y: (top - $0.minY - home.y) / zoom)
     }
   }
 
@@ -264,9 +320,12 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var isOut: Bool { toy.isGrabbed || toy.phase != .home }
 
   private var used: (percent: Int, limit: String)? {
-    if let told, told.isFresh(at: now), let used = told.used { return Told.shown((used, told.limit), fiveHours) }
+    if let told, told.isFresh(at: now), let used = told.used { return shown((used, told.limit), isWeek) }
     let last = usage.flatMap { now - $0.at < Delegate.usageFor ? ($0.percent, $0.limit) : nil }
-    return sight?.isSpent == true ? (100, last?.1 ?? "") : Told.shown(last, fiveHours)
+    return sight?.isSpent == true ? (100, last?.1 ?? "") : shown(last, isWeek)
+  }
+  private func shown(_ last: (percent: Int, limit: String)?, _ isWeek: Bool) -> (percent: Int, limit: String)? {
+    Told.shown(last, hours: fiveHours?.used, week: week?.used, isWeek: isWeek)
   }
 
   // MARK: clocks
@@ -311,6 +370,9 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     focus(now)
     offer(now)
     count(now)
+    inquire(now)
+    if tick % 33 == 2 { watch(now) }
+    if NSEvent.pressedMouseButtons == 0 { isLetGo = true }
     // Let go of, though nobody told him so.
     if toy.isGrabbed && NSEvent.pressedMouseButtons == 0 {
       letGo()
@@ -326,7 +388,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return behind(now)
       }
       peek.front()
-      if tick % 7 == 5 { readNotes() }
+      if tick % 7 == 5, readNotes().contains(where: { $0.news == .fresh }) { goOn() }
       guard !isHidden, let window = window(of: app.processIdentifier) else { return leave() }
 
       // Hidden, he looks out for the box more often, to be back at once.
@@ -337,12 +399,17 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       told = session.flatMap(tale)
       toldOf = session
       guard place.isChat(at: now) || told?.isHere(isOut: isOut, at: now) == true else { return leave() }
-      // The chat is hidden behind a file: he does not stand on the file.
-      if place.isChat(at: now) && chatBox.isGone { return leave() }
+      // The chat is hidden behind a file or a picture: he does not stand on it.
+      if chatBox.isGone { return leave() }
       front = (app.processIdentifier, window)
       move(over: window)
     }
     if let told { listen(to: told, now) }
+    if let told, told.isFresh(at: now) {
+      if !told.isBusy, wasBusy == toldOf { serve(Result.best(told)) }
+      wasBusy = told.isBusy ? toldOf : nil
+    }
+    if tick % 7 == 4 { follow() }
     if toy.isOut { toy.ledges = ledges() }
     toy.beatOn()
     // Never left standing on his way.
@@ -356,9 +423,14 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let next = brain.mood(at: now)
     if next != mood { moodFrom = tick }
     mood = next
-    if brain.done > counted { reward(now) }
+    if brain.done > counted {
+      reward(now)
+      serve(nil)
+    }
     if tick % 7 == 3 { hear() }
     if tick % 7 == 1 { dressUp(now) }
+    if tick % 7 == 2 { foretell(now) }
+    guide()
     tell(now)
     show()
     point()
@@ -369,7 +441,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let isThere = !isHidden && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == claudeId
       && CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) < 300
     let words = hours.pass(isCode: isThere ? sight?.page.map(Words.isCode) : nil, at: now)
-    if let words, Feature.hours.isOpen() { say(words) }
+    if let words, Feature.hours.isOpen(), !isStudying { say(words) }
     if tick % 420 == 0 || words != nil { hours.keep(in: .standard) }
   }
 
@@ -378,7 +450,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// Tells the mod that he is here, as long as he can be.
   private func offer(_ now: Double) {
-    if isHidden || footing.isLost || !Looker.isTrusted { claim.drop() } else { claim.hold(isOut: isOut, progress, at: now) }
+    if isHidden || footing.isLost || !Looker.isTrusted { claim.drop() } else { claim.hold(isOut: isOut, progress, off: Kit.modded.filter { !$0.isOn() }, at: now) }
     if let trying, trying.until < now {
       view.costume = trying.before
       self.trying = nil
@@ -410,6 +482,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     case "alone": goAlone(isOn)
     case "plain": if isPlain != isOn { plain() }
     case "deaf": if isDeaf != isOn { listens() }
+    case "week": showWeek(isOn)
     case "focus": if let ends = parts.last.flatMap(Double.init) { setFocus(ends / 1000) }
     default: break
     }
@@ -417,8 +490,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// What the mod wrote down since the last time, the most important last.
   @discardableResult
-  private func readNotes() -> [News] {
-    notes.indices.compactMap { notes[$0].note.isNew() ? notes[$0].news : nil }
+  private func readNotes() -> [(news: News, words: String)] {
+    notes.indices.compactMap { notes[$0].note.isNew() ? (notes[$0].news, notes[$0].note.words) : nil }
   }
 
   /// Claude is behind another window: he looks in from the side if there is news.
@@ -427,23 +500,30 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // A note that came while Claude was in front was seen there.
     if !peek.isBehind { readNotes() }
     peek.behind(brain.counts, at: now)
-    if tick % 5 == 0 { readNotes().forEach { lookIn($0) } }
+    if tick % 5 == 0 { readNotes().forEach { lookIn($0.news, $0.words) } }
     if let news = peek.hears(brain.counts) { lookIn(news) }
     if peek.wantsLook(isBusy: brain.isBusy, isHigh: meter.isHigh, at: now),
       let app = NSRunningApplication.runningApplications(withBundleIdentifier: claudeId).first
     { look(app.processIdentifier, nil) }
   }
 
-  private func lookIn(_ news: News, isTrial: Bool = false) {
+  private func lookIn(_ news: News, _ words: String = "", isTrial: Bool = false) {
+    // Whoever studies is only called where Claude cannot go on alone.
+    if !isTrial && isStudying && news != .asks { return missed.append(news) }
     // Not into a game or a talk before people.
     if !isTrial && !NSApp.currentSystemPresentationOptions.isDisjoint(with: [.hideDock, .hideMenuBar, .disableProcessSwitching]) { return }
-    peek.call(news, at: now, isTrial: isTrial)
+    var words = words
+    if news == .fresh, Kit.resume.isOn(), let last = lastChat {
+      words = local("Go on: ", "Weiter mit: ") + last.name
+      goOn(isSaid: false)
+    }
+    peek.call(news, words, at: now, isTrial: isTrial)
     guard peek.since != nil, slide == nil else { return }
     let at = NSEvent.mouseLocation
     let screen = NSScreen.screens.first { NSMouseInRect(at, $0.frame, false) } ?? NSScreen.main
     guard let all = screen?.visibleFrame else { return peek.leave() }
     guest.costume = view.costume
-    let size = Delegate.room
+    let size = PeekView.size
     peekPanel.setFrameOrigin(NSPoint(x: all.maxX - size.width, y: (all.minY + all.height * 0.4).rounded()))
     let slide = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.slideIn() }
     RunLoop.main.add(slide, forMode: .common)
@@ -460,6 +540,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     guest.shown = shown
     guest.news = peek.news
+    guest.words = peek.words
     guest.tick = isStill ? 0 : Int((now - since) / 0.15)
     guest.needsDisplay = true
     let at = NSEvent.mouseLocation, corner = peekPanel.frame.origin
@@ -472,6 +553,12 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     peek.leave()
     guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: claudeId) else { return }
     NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+  }
+
+  /// One of Claude's own addresses, and only in Claude.
+  private func visit(_ link: URL) {
+    guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: claudeId) else { return }
+    NSWorkspace.shared.open([link], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
   }
 
   /// Off the main thread: the sound system may take its time.
@@ -496,6 +583,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     extras.hide()
     extras.hasMusic = ear.hasMusic
     extras.isBare = isBare
+    extras.hasPaper = hasPaper
     extras.minutes = focusEnds > now ? Int(((focusEnds - now) / 60).rounded(.up)) : 0
     if isAlone { extras.pet = 0 }
     if petUntil > now { extras.pet = max(2, extras.pet) }
@@ -523,9 +611,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     view.battery = used.flatMap { toy.isHeld ? ($0.percent, $0.limit, 14) : isUp ? ($0.percent, $0.limit, 20) : nil }
     hint.isHidden = hint.stringValue.isEmpty || view.battery != nil || toy.phase != .home || toy.game != nil
     view.needsDisplay = true
-    let room = Delegate.room
     panel.setFrameOrigin(
-      NSPoint(x: (home.x - toy.dx - room.width).rounded(), y: (home.y + toy.dy).rounded()))
+      NSPoint(x: (home.x - (toy.dx + room.width) * zoom).rounded(), y: (home.y + toy.dy * zoom).rounded()))
     if !panel.isVisible { panel.orderFrontRegardless() }
 
     yard.things = extras.yard
@@ -537,14 +624,14 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if yard.things.isEmpty {
       yardPanel.orderOut(nil)
     } else {
-      yardPanel.setFrameOrigin(NSPoint(x: home.x - Toy.width - YardView.size.width, y: home.y))
+      yardPanel.setFrameOrigin(NSPoint(x: home.x - (Toy.width + YardView.size.width) * zoom, y: home.y))
       if !yardPanel.isVisible { yardPanel.orderFrontRegardless() }
     }
 
     if extras.pet > 0 {
       lead.blocks = leash.blocks(toy, beat, stage: extras.pet, hop: hop, isAsleep: mood == .asleep)
       lead.needsDisplay = true
-      leashPanel.setFrameOrigin(NSPoint(x: (home.x - leash.at.x - Leash.toLeft).rounded(), y: (home.y + leash.at.y + Leash.toTop - Leash.side).rounded()))
+      leashPanel.setFrameOrigin(NSPoint(x: (home.x - (leash.at.x + Leash.toLeft) * zoom).rounded(), y: (home.y + (leash.at.y + Leash.toTop - Leash.side) * zoom).rounded()))
       // Behind him, so that the leash comes from under him.
       if !leashPanel.isVisible { leashPanel.order(.below, relativeTo: panel.windowNumber) }
     } else {
@@ -560,14 +647,14 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if crew.crew.all.isEmpty && crew.crew.extra == 0 {
       crewPanel.orderOut(nil)
     } else {
-      crewPanel.setFrameOrigin(NSPoint(x: home.x - beside - CrewView.size.width, y: home.y))
+      crewPanel.setFrameOrigin(NSPoint(x: home.x - (beside + CrewView.size.width) * zoom, y: home.y))
       if !crewPanel.isVisible { crewPanel.orderFrontRegardless() }
     }
 
     if let game = toy.game, game.phase != .over {
       ball.turn = Int(max(0, game.at.x) / 16)
       ballPanel.setFrameOrigin(
-        NSPoint(x: (home.x - game.at.x - BallView.side / 2).rounded(), y: (home.y + game.at.y - BallView.side / 2).rounded()))
+        NSPoint(x: (home.x - (game.at.x + BallView.side / 2) * zoom).rounded(), y: (home.y + (game.at.y - BallView.side / 2) * zoom).rounded()))
       ballPanel.hears(game.isOpen)
       if !ballPanel.isVisible { ballPanel.orderFrontRegardless() }
     } else {
@@ -606,16 +693,80 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   private func focus(_ now: Double) {
     guard focusEnds > 0, focusEnds <= now else { return }
+    say(local("Time for a break!", "Zeit für eine Pause!"))
     setFocus(0)
     NSSound(named: "Glass")?.play()
     brain.react(.cheer, for: 5, at: now)
-    say(local("Time for a break!", "Zeit für eine Pause!"))
   }
+  private var isStudying: Bool { focusEnds > now }
   private func setFocus(_ ends: Double) {
     focusEnds = ends
     UserDefaults.standard.set(ends, forKey: "focusEnds")
     dressUp(now)
+    guard !isStudying, let most = missed.max(by: { $0.rawValue < $1.rawValue }) else { return }
+    News.summary(missed).map(say)
+    missed = []
+    lookIn(most)
   }
+
+  /// Once in an answer how much longer it may take, and once in five hours that they will not last.
+  private func foretell(_ now: Double) {
+    guard !isStudying else { return }
+    if let busy = brain.busy(at: now) {
+      if !hasGuessed, busy > 30, Kit.waits.isOn(), let left = left(after: busy), left >= 60 {
+        hasGuessed = true
+        say(Waits.text(left))
+      }
+    } else {
+      hasGuessed = false
+    }
+    if let fiveHours, Kit.forecast.isOn(), fiveHours.used >= 50, abs(fiveHours.ends - warnedFor) > 600, let end = Forecast.end(fiveHours.used, ends: fiveHours.ends, at: now) {
+      warnedFor = fiveHours.ends
+      say(Forecast.text(end))
+    } else if let week, Kit.share.isOn(), week.used >= 50, week.used < 100, !share.hasTold, let left = todayLeft(now), left <= 0 {
+      share.hasTold = true
+      UserDefaults.standard.set(share.kept, forKey: "weekShare")
+      say(Share.text(left, ends: week.ends))
+    } else if Kit.long.isOn(), let told, told.isFresh(at: now), let id = Words.session(sight?.page ?? ""), long.wantsWord(id, told.context) {
+      say(Long.text)
+    } else if Kit.hang.isOn(), sessions.wantsWord() {
+      say(local("A Code chat may be stuck", "Ein Code-Chat hängt vielleicht"))
+    } else if Kit.dates.isOn(), case let today = Progress.day(Date(timeIntervalSince1970: now)), UserDefaults.standard.integer(forKey: "dueTold") != today,
+      let due = Due.all(on: today).first, due.day <= today + 1
+    {
+      UserDefaults.standard.set(today, forKey: "dueTold")
+      say(due.text(on: today))
+    }
+  }
+
+  /// How much of the week is left for today.
+  private func todayLeft(_ now: Double) -> Int? {
+    guard let week else { return nil }
+    let before = share.kept, today = Date(timeIntervalSince1970: now)
+    share.see(week, on: Progress.day(today))
+    if share.kept != before { UserDefaults.standard.set(share.kept, forKey: "weekShare") }
+    return share.left(week.used, dayBegan: Calendar.current.startOfDay(for: today).timeIntervalSince1970)
+  }
+
+  /// All sessions of the Code tab, also while Claude is not in front.
+  private func watch(_ now: Double) {
+    let told = Told.all(), here = Words.session(sight?.page ?? "")
+    sessions.see(told, front: front == nil ? nil : here, at: now)
+    guard let here, let title = sight.map({ Bookmark.plain($0.title) }), !title.isEmpty, names[here] != title else { return }
+    names = names.filter { told[$0.key] != nil }
+    names[here] = title
+    UserDefaults.standard.set(names, forKey: "chatNames")
+  }
+
+  /// Claude showed an error: is it Claude itself? Only trouble is worth a word.
+  private func inquire(_ now: Double) {
+    guard brain.counts.failed != failed else { return }
+    failed = brain.counts.failed
+    guard Kit.status.isOn(), now - statusAt > Status.again else { return }
+    statusAt = now
+    Status.find { [weak self] in if $0 == true { self?.say(Status.text(true)) } }
+  }
+  private func left(after busy: Double) -> Double? { Waits.left(Waits.all(Words.isCode(sight?.page ?? "")), after: busy) }
 
   private func tell(_ now: Double) {
     var text = ""
@@ -626,19 +777,25 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     } else {
       blindSince = nil
     }
-    if let one = speech {
+    // The mod has the first word: what a turn came to, then what he holds out.
+    let isTold = told.map { $0.isFresh(at: now) && !$0.isAsking && !$0.words.isEmpty } == true && !isStudying
+    if let one = speech, one.until != nil || !isTold {
       let until = one.until ?? now + Delegate.sayFor
       speech = now < until ? (one.text, until) : nil
       if text.isEmpty && speech != nil { text = one.text }
     }
-    if text.isEmpty, let told, told.isFresh(at: now) { text = told.words }
+    // Studying, only a question counts, and the answer to a command of the person's.
+    if text.isEmpty, let told, told.isFresh(at: now), !isStudying || told.isAsking || now - heardAt < 5 { text = told.words }
     guard hint.stringValue != text else { return }
     hint.stringValue = text
+    // However small he is, his words can be read.
+    let small = min(1, zoom)
+    hint.font = .systemFont(ofSize: 11 / small, weight: .medium)
     hint.sizeToFit()
-    let width = hint.frame.width + 12
+    let width = hint.frame.width + 12 / small
     // Over his middle, or as far to the right as it goes.
-    let x = min(Delegate.room.width - Toy.width / 2 - width / 2, Delegate.room.width - width)
-    hint.frame = NSRect(x: max(0, x), y: Toy.height + 4, width: width, height: 17)
+    let x = min(room.width - Toy.width / 2 - width / 2, room.width - width)
+    hint.frame = NSRect(x: max(0, x), y: Toy.height + 4, width: width, height: 17 / small)
   }
 
   /// Between two looks: gone the field, he looks at once.
@@ -669,27 +826,29 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
           else { return }
         }
         self.sight = found
-        self.place.see(found?.page, at: Date().timeIntervalSince1970)
+        self.place.see(found?.page, isAway: found?.isAway == true, at: Date().timeIntervalSince1970)
         if let window {
-          self.chatBox.see(found)
+          self.chatBox.see(found, isAsking: found?.page.flatMap(Words.session).flatMap(self.tale)?.isAsking == true)
           // The second look right after the first, and off without waiting for the next step.
           if self.chatBox.isUnsure && self.chatBox.isSamePage { self.look(pid, window) }
-          if self.chatBox.isGone && !self.toy.isHeld && self.place.isChat(at: Date().timeIntervalSince1970) { self.leave() }
+          if self.chatBox.isGone && !self.toy.isHeld { self.leave() }
         }
         guard let found else { return }
         let time = Date().timeIntervalSince1970
-        if abs(time - self.fiveHoursAt) > 5 { (self.fiveHours, self.fiveHoursAt) = (Told.hours(at: time), time) }
+        if abs(time - self.fiveHoursAt) > 5 { (self.fiveHours, self.week, self.fiveHoursAt) = (Told.hours(at: time), Told.hours(at: time, isWeek: true), time) }
         if let used = found.used { self.usage = (used, found.limit, Date().timeIntervalSince1970) }
         if let used = found.isSpent ? 100 : found.used, let news = self.meter.read(used, at: Date().timeIntervalSince1970) {
           if window == nil {
             self.lookIn(news)
           } else if self.place.isChat(at: Date().timeIntervalSince1970) {
-            self.say(news.text)
+            if self.isStudying { self.missed.append(news) } else { self.say(news.text) }
+            if news == .fresh { self.goOn(isSaid: false) }
           }
         }
         let page = found.page ?? "", isCode = Words.isCode(page)
         let mod = Words.session(page).flatMap(self.tale)
         self.brain.see(found, at: Date().timeIntervalSince1970, isTold: mod?.isHis == true)
+        if let took = self.brain.took { Waits.keep(took, isCode) }
         guard let window else { return }
         if let mod, mod.isHis {
           self.footing.see(isCode: true, hasBox: found.corner != nil, isAsking: mod.isAsking, at: Date().timeIntervalSince1970)
@@ -736,8 +895,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let top = NSScreen.screens.first?.frame.height ?? 0
     home = NSPoint(x: corner.x.rounded(), y: (top - corner.y).rounded())
     // The message box is 768 points wide at most: that is his field.
-    playRoom = min(768, corner.x - window.minX - 16) - Toy.width
-    toy.boxLeft = max(0, boxLeft.map { corner.x - window.minX - $0 - Toy.width } ?? playRoom)
+    playRoom = min(768, corner.x - window.minX - 16) / zoom - Toy.width
+    toy.boxLeft = max(0, boxLeft.map { (corner.x - window.minX - $0) / zoom - Toy.width } ?? playRoom)
   }
 
   // MARK: menu
@@ -745,7 +904,70 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
     add(menu, local("Show figure", "Figur zeigen"), #selector(toggle)).state = isHidden ? .off : .on
+    if !Looker.isTrusted { add(menu, local("Permission missing: open Accessibility …", "Freigabe fehlt: Bedienungshilfen öffnen …"), #selector(trust)) }
+    if let busy = brain.busy(at: now), busy >= 60 {
+      let minutes = Int(busy / 60), left = left(after: busy).map { " · " + Waits.text($0) } ?? ""
+      menu.addItem(withTitle: local("Claude has worked for \(minutes) min", "Claude arbeitet seit \(minutes) min") + left, action: nil, keyEquivalent: "")
+    }
+    if let fiveHours, Kit.forecast.isOn(), let end = Forecast.end(fiveHours.used, ends: fiveHours.ends, at: now) {
+      menu.addItem(withTitle: Forecast.text(end), action: nil, keyEquivalent: "")
+    }
+    if let week, Kit.share.isOn(), let left = todayLeft(now) { menu.addItem(withTitle: Share.text(left, ends: week.ends), action: nil, keyEquivalent: "") }
+    let top = Kit.top(), rest = NSMenu()
+    for one in Kit.rows where one.isOn() { row(one, top.contains(one) ? menu : rest) }
+    if rest.numberOfItems > 0 { menu.addItem(withTitle: local("More", "Mehr"), action: nil, keyEquivalent: "").submenu = rest }
+    menu.addItem(.separator())
     if Looker.isTrusted { play(menu) }
+    looks(menu)
+    settings(menu)
+    if let ahead = Feature.ahead() { menu.addItem(withTitle: ahead, action: nil, keyEquivalent: "") }
+    menu.addItem(.separator())
+    let newer = add(menu, isUpdating ? local("Updating …", "Update läuft …") : local("Check for updates", "Nach Update suchen"), #selector(update))
+    if isUpdating { newer.action = nil }
+    add(menu, local("Quit", "Beenden"), #selector(quit))
+  }
+
+  /// He is held down: only what helps, all of it at once, and the switches for it.
+  private func held() -> NSMenu {
+    let menu = NSMenu()
+    for one in Kit.rows where one.isOn() { row(one, menu) }
+    if menu.numberOfItems > 0 { menu.addItem(.separator()) }
+    menu.addItem(withTitle: local("On and off", "An und aus"), action: nil, keyEquivalent: "").submenu = switches()
+    sizes(menu)
+    add(menu, local("Show me around", "Kurze Tour"), #selector(showAround))
+    return menu
+  }
+  @objc private func openHeld() {
+    guard toy.isPressed, NSEvent.pressedMouseButtons == 1 else { return }
+    toy.letBe()
+    let menu = held()
+    // Beside him: under the pointer, letting go would choose something.
+    let left = home.x - (toy.dx + Toy.width) * zoom - menu.size.width - 6, edge = panel.screen?.visibleFrame.minX ?? 0
+    let at = NSPoint(x: left < edge ? home.x - toy.dx * zoom + 6 : left, y: home.y + toy.dy * zoom + menu.size.height)
+    isLetGo = false
+    // Closed by the very hand that opened it, it comes once more, to stay.
+    if !menu.popUp(positioning: nil, at: at, in: nil), !isLetGo { menu.popUp(positioning: nil, at: at, in: nil) }
+  }
+
+  private func row(_ one: Kit, _ menu: NSMenu) {
+    switch one {
+    case .study: times(menu)
+    case .chats: chats(menu)
+    case .stack: stack(menu)
+    case .results: results(menu)
+    case .checks: checks(menu)
+    case .dates: dates(menu)
+    case .cards: cards(menu)
+    case .marks: marks(menu)
+    case .resume:
+      if let last = lastChat, last.link != Bookmark.link(sight?.page) { add(menu, one.title + ": " + last.name, #selector(goTo)).representedObject = last.link }
+    case .voice: voices(menu)
+    default: break
+    }
+  }
+
+  private func looks(_ all: NSMenu) {
+    let menu = NSMenu()
     let costumes = NSMenu(), colors = NSMenu()
     for one in Costume.inTurn + Costume.paints {
       let isOpen = one.needs <= progress.level && one.isOpen()
@@ -790,28 +1012,83 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       let name = Feature.pet.isOpen() ? local("Weather, pet and hats", "Wetter, Haustier und Hüte") : local("Weather and hats", "Wetter und Hüte")
       add(menu, name, #selector(plain)).state = isPlain ? .off : .on
     }
-    if let ahead = Feature.ahead() { menu.addItem(withTitle: ahead, action: nil, keyEquivalent: "") }
-    menu.addItem(.separator())
+    sizes(menu)
+    all.addItem(withTitle: local("Looks", "Aussehen"), action: nil, keyEquivalent: "").submenu = menu
+  }
+
+  private func sizes(_ menu: NSMenu) {
+    let list = NSMenu()
+    for (one, name) in Delegate.zooms {
+      let row = add(list, name, #selector(resize))
+      row.representedObject = Double(one)
+      row.state = one == zoom ? .on : .off
+    }
+    menu.addItem(withTitle: local("Size", "Größe"), action: nil, keyEquivalent: "").submenu = list
+  }
+  @objc private func resize(_ from: NSMenuItem) {
+    guard let one = from.representedObject as? Double else { return }
+    if toy.isMoving || toy.phase != .home { toy.settle() }
+    leash.settle()
+    zoom = CGFloat(one)
+    UserDefaults.standard.set(one, forKey: "zoom")
+    fit()
+    hint.stringValue = ""
+  }
+
+  private func switches() -> NSMenu {
+    let switches = NSMenu()
+    func turn(_ one: Kit) {
+      let row = add(switches, one.title, #selector(turnHelp))
+      row.representedObject = one.rawValue
+      row.state = one.isOn() ? .on : .off
+    }
+    Kit.rows.forEach(turn)
+    switches.addItem(.separator())
+    switches.addItem(withTitle: local("He tells me:", "Er sagt mir Bescheid:"), action: nil, keyEquivalent: "")
+    Kit.words.forEach(turn)
+    if Feature.peek.isOpen() {
+      add(switches, local("Look in when Claude is done or needs me", "Reingucken, wenn Claude fertig ist oder mich braucht"), #selector(silence)).state = isSilent ? .off : .on
+    }
+    switches.addItem(.separator())
+    add(switches, local("Ask Claude about marked text (\(Shortcut.name))", "Markierten Text an Claude geben (\(Shortcut.name))"), #selector(turnKey)).state = isKeyOff ? .off : .on
+    return switches
+  }
+
+  private func settings(_ all: NSMenu) {
+    let menu = NSMenu(), top = NSMenu(), chosen = Kit.top()
+    menu.addItem(withTitle: local("On and off", "An und aus"), action: nil, keyEquivalent: "").submenu = switches()
+
+    add(top, local("For studying", "Für Lernen"), #selector(arrange)).representedObject = Kit.learning.map(\.rawValue)
+    add(top, local("For coding", "Für Programmieren"), #selector(arrange)).representedObject = Kit.coding.map(\.rawValue)
+    add(top, local("As it was", "Wie am Anfang"), #selector(arrange)).representedObject = Kit.first.map(\.rawValue)
+    top.addItem(.separator())
+    for one in Kit.rows {
+      let row = add(top, one.title, #selector(lift))
+      row.representedObject = one.rawValue
+      row.state = chosen.contains(one) ? .on : .off
+    }
+    menu.addItem(withTitle: local("At the top of the menu", "Oben im Menü"), action: nil, keyEquivalent: "").submenu = top
+    limits(menu)
+    add(menu, local("Start at login", "Beim Anmelden starten"), #selector(login)).state =
+      SMAppService.mainApp.status == .enabled ? .on : .off
+    add(menu, local("Show me around", "Kurze Tour"), #selector(showAround))
     if Looker.isTrusted {
+      menu.addItem(.separator())
       menu.addItem(withTitle: local("Reactions are on", "Reaktionen sind an"), action: nil, keyEquivalent: "")
       menu.addItem(withTitle: report(), action: nil, keyEquivalent: "")
       let names = sight?.nearby.joined(separator: ", ") ?? ""
       menu.addItem(
         withTitle: local("Buttons there: \(names.prefix(120))", "Knöpfe dort: \(names.prefix(120))"), action: nil, keyEquivalent: "")
       add(menu, local("Copy diagnostics", "Diagnose kopieren"), #selector(copyReport))
-    } else {
-      add(menu, local("Permission missing: open Accessibility …", "Freigabe fehlt: Bedienungshilfen öffnen …"), #selector(trust))
     }
-    if Feature.peek.isOpen() {
-      add(menu, local("Look in when Claude is done or needs me", "Reingucken, wenn Claude fertig ist oder mich braucht"), #selector(silence)).state = isSilent ? .off : .on
-    }
-    add(menu, local("Start at login", "Beim Anmelden starten"), #selector(login)).state =
-      SMAppService.mainApp.status == .enabled ? .on : .off
-    menu.addItem(.separator())
-    let newer = add(menu, isUpdating ? local("Updating …", "Update läuft …") : local("Check for updates", "Nach Update suchen"), #selector(update))
-    if isUpdating { newer.action = nil }
-    add(menu, local("Quit", "Beenden"), #selector(quit))
+    all.addItem(withTitle: local("Settings", "Einstellungen"), action: nil, keyEquivalent: "").submenu = menu
   }
+  @objc private func turnHelp(_ from: NSMenuItem) {
+    (from.representedObject as? String).flatMap(Kit.init)?.turn()
+    dressUp(now)
+  }
+  @objc private func lift(_ from: NSMenuItem) { (from.representedObject as? String).flatMap(Kit.init)?.lift() }
+  @objc private func arrange(_ from: NSMenuItem) { Kit.keepTop((from.representedObject as? [String] ?? []).compactMap(Kit.init)) }
 
   private func play(_ menu: NSMenu) {
     let more = NSMenu()
@@ -829,13 +1106,315 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if Feature.peek.isOpen() { add(more, local("Look in from the side", "Am Rand reinschauen"), #selector(trial)) }
     add(more, local("Show all poses", "Alle Posen zeigen"), #selector(demo))
     menu.addItem(withTitle: local("Play", "Spielen"), action: nil, keyEquivalent: "").submenu = more
-    guard Feature.play.isOpen() else { return }
+  }
+
+  private func times(_ menu: NSMenu) {
+    guard Looker.isTrusted, Feature.play.isOpen() else { return }
     let times = NSMenu()
     for minutes in [15, 25, 45, 60] {
       add(times, local("\(minutes) minutes", "\(minutes) Minuten"), #selector(study)).representedObject = minutes
     }
     if focusEnds > now { add(times, local("Stop", "Beenden"), #selector(study)).representedObject = 0 }
     menu.addItem(withTitle: local("Study together", "Zusammen lernen"), action: nil, keyEquivalent: "").submenu = times
+  }
+
+  /// Which limit his battery shows, each with its figure where it is known.
+  private func limits(_ menu: NSMenu) {
+    let list = NSMenu()
+    for (title, week, used) in [(local("5 hours", "5 Stunden"), false, fiveHours?.used), (local("Week", "Woche"), true, week?.used)] {
+      let one = add(list, title + (used.map { " (\($0) %)" } ?? ""), #selector(pickLimit))
+      one.state = isWeek == week ? .on : .off
+      one.representedObject = week
+    }
+    menu.addItem(withTitle: local("Battery shows", "Akku zeigt"), action: nil, keyEquivalent: "").submenu = list
+  }
+  @objc private func pickLimit(_ from: NSMenuItem) {
+    showWeek(from.representedObject as? Bool == true)
+    battery()
+  }
+  private func showWeek(_ does: Bool) {
+    isWeek = does
+    UserDefaults.standard.set(does, forKey: "isWeek")
+  }
+
+  private func chats(_ menu: NSMenu) {
+    watch(now)
+    guard !sessions.all.isEmpty else { return }
+    let list = NSMenu()
+    for one in sessions.all {
+      let name = names[one.id] ?? (one.folder.isEmpty ? local("Chat without a name", "Chat ohne Namen") : local("Chat in ", "Chat in ") + one.folder)
+      add(list, name + ": " + Sessions.text(one.state, quiet: one.quiet), #selector(goTo)).representedObject = Bookmark.link("/code/" + one.id)
+    }
+    menu.addItem(withTitle: Sessions.title(sessions.all.map(\.state)), action: nil, keyEquivalent: "").submenu = list
+  }
+
+  private func checks(_ menu: NSMenu) {
+    let list = NSMenu()
+    for (at, one) in Again.allCases.enumerated() {
+      if one == .move { list.addItem(.separator()) }
+      add(list, one.title, #selector(askAgain)).tag = at
+    }
+    add(list, local("Move, 2: new chat with what I copied", "Umziehen, 2: neuer Chat mit dem Kopierten"), #selector(moveOver))
+    list.addItem(.separator())
+    add(list, local("Does Claude have trouble right now?", "Hat Claude gerade eine Störung?"), #selector(askStatus))
+    menu.addItem(withTitle: local("Check and move", "Prüfen und umziehen"), action: nil, keyEquivalent: "").submenu = list
+  }
+  @objc private func askAgain(_ from: NSMenuItem) { copy(Again.allCases[from.tag].draft) }
+  private func copy(_ text: String) {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(text, forType: .string)
+    say(local("Copied: paste it with ⌘V", "Kopiert: mit ⌘V einfügen"))
+  }
+  @objc private func moveOver() {
+    let text = (Shortcut.copied() ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    // Still the request itself: Claude's answer was not copied yet.
+    if text.isEmpty || text == Again.move.draft { return say(local("First copy Claude's summary", "Erst Claudes Zusammenfassung kopieren")) }
+    hand(text)
+  }
+  @objc private func askStatus() { Status.find { [weak self] in self?.say(Status.text($0)) } }
+
+  private func stack(_ menu: NSMenu) {
+    let list = NSMenu(), all = Stack.all()
+    add(list, local("Write down a task …", "Aufgabe aufschreiben …"), #selector(writeTask))
+    add(list, local("Add the text I copied", "Kopierten Text aufnehmen"), #selector(addCopied))
+    if let last = Stack.taken() { add(list, local("Put back: ", "Zurücklegen: ") + Stack.short(last), #selector(putBack)) }
+    if !all.isEmpty { list.addItem(.separator()) }
+    for one in all {
+      let ways = NSMenu()
+      add(ways, local("Copy and take off", "Kopieren und abhaken"), #selector(takeTask)).representedObject = one
+      add(ways, local("Open in a new chat", "In neuem Chat öffnen"), #selector(openTask)).representedObject = one
+      add(ways, local("Delete the task", "Aufgabe löschen"), #selector(dropTask)).representedObject = one
+      list.addItem(withTitle: Stack.short(one), action: nil, keyEquivalent: "").submenu = ways
+    }
+    menu.addItem(withTitle: Kit.stack.title + (all.isEmpty ? "" : " (\(all.count))"), action: nil, keyEquivalent: "").submenu = list
+  }
+  @objc private func writeTask() {
+    let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 66))
+    field.usesSingleLineMode = false
+    guard enter(local("What should Claude do next?", "Was soll Claude als Nächstes machen?"), "", field, field) else { return }
+    put(field.stringValue)
+  }
+  @objc private func addCopied() { put(Shortcut.copied() ?? "") }
+  private func put(_ text: String) {
+    say(Stack.add(text) ? local("Noted!", "Notiert!") : local("Nothing new to note", "Nichts Neues zum Notieren"))
+  }
+  @objc private func putBack() { Stack.taken().map { _ = Stack.add($0, isFirst: true) } }
+  @objc private func takeTask(_ from: NSMenuItem) { (from.representedObject as? String).map(take) }
+  private func take(_ task: String) {
+    Stack.take(task)
+    copy(task)
+  }
+  @objc private func openTask(_ from: NSMenuItem) {
+    guard let task = from.representedObject as? String else { return }
+    Stack.take(task)
+    hand(task)
+  }
+  @objc private func dropTask(_ from: NSMenuItem) { (from.representedObject as? String).map { Stack.take($0) } }
+
+  /// A small window to type in; false where the person left it.
+  private func enter(_ title: String, _ text: String, _ all: NSView, _ first: NSTextField) -> Bool {
+    var isDone = false
+    ask(title, text, [(local("Save", "Speichern"), { isDone = true }), (local("Cancel", "Abbrechen"), {})], over: (all, first))
+    return isDone
+  }
+
+  private func dates(_ menu: NSMenu) {
+    let list = NSMenu(), away = NSMenu(), today = Progress.day(Date(timeIntervalSince1970: now)), all = Due.all(on: today)
+    add(list, local("Enter a date …", "Termin eintragen …"), #selector(enterDate))
+    if !all.isEmpty { list.addItem(.separator()) }
+    for one in all {
+      list.addItem(withTitle: one.text(on: today), action: nil, keyEquivalent: "")
+      add(away, one.name, #selector(dropDate)).representedObject = "\(one.day)\t\(one.name)"
+    }
+    if !all.isEmpty {
+      list.addItem(.separator())
+      list.addItem(withTitle: local("Remove", "Entfernen"), action: nil, keyEquivalent: "").submenu = away
+    }
+    menu.addItem(withTitle: Kit.dates.title + (all.first.map { " · " + $0.text(on: today) } ?? ""), action: nil, keyEquivalent: "").submenu = list
+  }
+  @objc private func enterDate() {
+    let box = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: 62))
+    let field = NSTextField(frame: NSRect(x: 0, y: 36, width: 280, height: 24)), picker = NSDatePicker(frame: NSRect(x: 0, y: 2, width: 280, height: 26))
+    field.placeholderString = local("Math exam", "Matheklausur")
+    picker.datePickerElements = .yearMonthDay
+    picker.dateValue = Date(timeIntervalSince1970: now)
+    picker.minDate = picker.dateValue
+    [field, picker].forEach(box.addSubview)
+    guard enter(local("What is due, and when?", "Was steht an, und wann?"), "", box, field) else { return }
+    let name = Stack.short(field.stringValue), today = Progress.day(Date(timeIntervalSince1970: now))
+    guard !name.isEmpty else { return }
+    let one = Due(day: Progress.day(picker.dateValue), name: name), old = Due.all(on: today)
+    if !old.contains(one) { Due.keep(old + [one]) }
+    say(one.text(on: today))
+  }
+  @objc private func dropDate(_ from: NSMenuItem) {
+    let today = Progress.day(Date(timeIntervalSince1970: now))
+    Due.keep(Due.all(on: today).filter { "\($0.day)\t\($0.name)" != from.representedObject as? String })
+  }
+
+  private func results(_ menu: NSMenu) {
+    let all = Result.all(Array(Told.all().values))
+    guard !all.isEmpty else { return }
+    let list = NSMenu()
+    for path in all {
+      let row = add(list, (path as NSString).lastPathComponent, #selector(openResult))
+      row.representedObject = path
+      row.toolTip = path
+    }
+    menu.addItem(withTitle: Kit.results.title, action: nil, keyEquivalent: "").submenu = list
+  }
+  // The last chat Claude worked in, to come back to.
+  private var lastChat: Bookmark? { Bookmark.all(at: "lastChat").first }
+  private func follow() {
+    guard brain.isBusy, let sight, let link = Bookmark.link(sight.page) else { return }
+    let one = Bookmark(link: link, name: Bookmark.name(sight.title))
+    // Without a title its name is the time: that of its start is enough.
+    guard let last = lastChat, last.link == link, last.name == one.name || Bookmark.plain(sight.title).isEmpty else { return Bookmark.keep([one], at: "lastChat") }
+  }
+  /// The limit is fresh: he holds out the chat it stopped in.
+  private func goOn(isSaid: Bool = true) {
+    guard Kit.resume.isOn(), let last = lastChat, last.link != Bookmark.link(sight?.page) else { return }
+    sheet = (last.link, now + 600)
+    dressUp(now)
+    if isSaid && !isStudying { offerSheet() }
+  }
+
+  private func voices(_ menu: NSMenu) {
+    let list = NSMenu()
+    if voice.isReading { add(list, local("Stop reading", "Aufhören"), #selector(hush)) }
+    if let toldOf, Told.answer(toldOf) != nil { add(list, local("Claude's last answer here", "Claudes letzte Antwort hier"), #selector(readAnswer)) }
+    add(list, local("The text I copied", "Den kopierten Text"), #selector(readCopied))
+    menu.addItem(withTitle: Kit.voice.title, action: nil, keyEquivalent: "").submenu = list
+  }
+  @objc private func hush() { voice.stop() }
+  @objc private func readAnswer() { read(toldOf.flatMap { Told.answer($0) }) }
+  @objc private func readCopied() { read(Shortcut.copied()) }
+  @objc private func readMarked() { read(asked) }
+  private func read(_ text: String?) {
+    let words = Voice.plain(text ?? "")
+    if words.isEmpty { say(local("Copy a text first", "Erst einen Text kopieren")) } else { voice.read(words) }
+  }
+
+  @objc private func showAround() {
+    isHidden = false
+    tour = Delegate.tour
+  }
+  /// One line at a time, and only where he can be seen saying it.
+  private func guide() {
+    guard speech == nil, !isStudying, sight?.corner != nil, let one = tour.first else { return }
+    tour.removeFirst()
+    UserDefaults.standard.set(true, forKey: "hasTour")
+    say(one)
+  }
+
+  @objc private func openResult(_ from: NSMenuItem) { (from.representedObject as? String).map(openFile) }
+  /// A file, or a chat by its address.
+  private func openFile(_ path: String) {
+    if path.hasPrefix("claude://") { return URL(string: path).map(visit) ?? () }
+    guard Result.isThere(path) else { return say(local("The file is gone", "Die Datei ist weg")) }
+    let file = URL(fileURLWithPath: path)
+    if Result.isShown(path) { NSWorkspace.shared.open(file) } else { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+  }
+
+  /// Claude is done: he holds out what was made, and after it the next task.
+  private func serve(_ file: String?) {
+    sheet = (Kit.results.isOn() ? file : nil, now + 120)
+    dressUp(now)
+    if !isStudying { offerSheet() }
+  }
+  private func offerSheet() {
+    if let file = sheet.file, file.hasPrefix("claude://") {
+      say(local("Click: on with ", "Klick: weiter mit ") + Stack.short(lastChat?.name ?? "", 20))
+    } else if let file = sheet.file {
+      say(local("Click opens ", "Klick öffnet ") + Stack.short((file as NSString).lastPathComponent, 20))
+    } else if hasPaper {
+      say(local("Next task: click copies it", "Nächste Aufgabe: Klick kopiert sie"))
+    }
+  }
+  private var hasPaper: Bool { sheet.until > now && (sheet.file != nil || Kit.stack.isOn() && !Stack.all().isEmpty) }
+  private func takeSheet() {
+    if let file = sheet.file {
+      sheet.file = nil
+      openFile(file)
+      offerSheet()
+    } else if let task = Stack.all().first {
+      sheet.until = 0
+      take(task)
+    }
+    dressUp(now)
+  }
+
+  private func cards(_ menu: NSMenu) {
+    let list = NSMenu(), count = Card.all().count
+    for (at, one) in Paper.allCases.enumerated() { add(list, one.title, #selector(openPaper)).tag = at }
+    list.addItem(.separator())
+    add(list, local("Take over copied cards", "Kopierte Karten übernehmen"), #selector(takeCards))
+    if count > 0 {
+      add(list, local("Quiz me (\(count) cards, 25 minutes)", "Abfragen (\(count) Karten, 25 Minuten)"), #selector(quiz))
+      add(list, local("Delete all cards …", "Alle Karten löschen …"), #selector(dropCards))
+    }
+    menu.addItem(withTitle: local("PDF and study cards", "PDF und Lernkarten"), action: nil, keyEquivalent: "").submenu = list
+  }
+  /// The file goes to the clipboard, the task into a new chat; the person pastes and sends.
+  @objc private func openPaper(_ from: NSMenuItem) {
+    guard let file = pickPaper(), let link = Asking.link(Paper.allCases[from.tag].draft) else { return }
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.writeObjects([file as NSURL])
+    visit(link)
+    say(local("Paste the PDF with ⌘V, then send", "PDF mit ⌘V einfügen, dann senden"))
+  }
+  private func pickPaper() -> URL? {
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [.pdf]
+    NSApp.activate(ignoringOtherApps: true)
+    return panel.runModal() == .OK ? panel.url : nil
+  }
+  @objc private func takeCards() {
+    let old = Card.all(), all = Card.join(old, Card.read(Shortcut.copied() ?? ""))
+    Card.keep(all)
+    let new = all.count - old.count
+    say(new == 0 ? local("No new cards in what you copied", "Keine neuen Karten kopiert") : local("\(new) new cards!", new == 1 ? "1 neue Karte!" : "\(new) neue Karten!"))
+  }
+  @objc private func dropCards() {
+    ask(local("Delete all cards?", "Alle Karten löschen?"), local("They cannot be brought back.", "Sie lassen sich nicht zurückholen."), [(local("Keep", "Behalten"), {}), (local("Delete", "Löschen"), { Card.keep([]) })])
+  }
+  @objc private func quiz() {
+    guard !isQuizzing else { return }
+    isQuizzing = true
+    defer { isQuizzing = false }
+    var round = Round(Card.all()), goesOn = true
+    let isOwn = !isStudying
+    if isOwn { setFocus(now + 25 * 60) }
+    while goesOn, isStudying, let one = round.ahead.first {
+      let stop = (local("Stop", "Aufhören"), { goesOn = false })
+      ask(one.front, local("\(round.right) of \(round.count) known", "\(round.right) von \(round.count) gewusst"), [(local("Show the answer", "Antwort zeigen"), {}), stop])
+      guard goesOn else { break }
+      var isKnown = false
+      ask(one.front, one.back, [(local("I knew it", "Gewusst"), { isKnown = true }), (local("Again later", "Nochmal"), {}), stop])
+      guard goesOn else { break }
+      let now = round.answer(isKnown)
+      Card.keep(Card.all().map { $0.front == now.front ? now : $0 })
+    }
+    if isOwn && isStudying { setFocus(0) }
+    if round.ahead.isEmpty { brain.react(.cheer, for: Brain.cheerFor, at: now) }
+    say(local("\(round.right) of \(round.count) known!", "\(round.right) von \(round.count) gewusst!"))
+  }
+
+  private func marks(_ menu: NSMenu) {
+    let all = Bookmark.all(), here = Bookmark.link(sight?.page), list = NSMenu(), away = NSMenu()
+    let this = add(list, local("Remember this chat", "Diesen Chat merken"), #selector(mark))
+    this.state = all.contains { $0.link == here } ? .on : .off
+    if here == nil { this.action = nil }
+    if !all.isEmpty { list.addItem(.separator()) }
+    for one in all {
+      add(list, one.name, #selector(goTo)).representedObject = one.link
+      add(away, one.name, #selector(forget)).representedObject = one.link
+    }
+    if !all.isEmpty {
+      list.addItem(.separator())
+      list.addItem(withTitle: local("Remove", "Entfernen"), action: nil, keyEquivalent: "").submenu = away
+    }
+    menu.addItem(withTitle: local("Bookmarks", "Lesezeichen"), action: nil, keyEquivalent: "").submenu = list
   }
 
   private func standing() -> String {
@@ -900,6 +1479,50 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     UserDefaults.standard.set(isSilent, forKey: "isSilent")
   }
   @objc private func open() { unwrap() }
+  @objc private func mark() {
+    guard let sight, let link = Bookmark.link(sight.page) else { return }
+    let all = Bookmark.all(), rest = all.filter { $0.link != link }
+    let isNew = rest.count == all.count
+    Bookmark.keep(isNew ? all + [Bookmark(link: link, name: Bookmark.name(sight.title))] : rest)
+    say(isNew ? local("Remembered!", "Gemerkt!") : local("Removed", "Entfernt"))
+  }
+  @objc private func goTo(_ from: NSMenuItem) { (from.representedObject as? String).flatMap { URL(string: $0) }.map(visit) }
+  @objc private func forget(_ from: NSMenuItem) { Bookmark.keep(Bookmark.all().filter { $0.link != from.representedObject as? String }) }
+  @objc private func turnKey() {
+    isKeyOff.toggle()
+    UserDefaults.standard.set(isKeyOff, forKey: "isKeyOff")
+    shortcut.turn(!isKeyOff)
+  }
+
+  /// At the pointer: what to do with the marked text. Another program may take a moment to tell it.
+  private func offerToAsk() {
+    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+      let marked = Looker.marked()
+      DispatchQueue.main.async {
+        guard let self else { return }
+        self.asked = (marked ?? Shortcut.copied() ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let menu = NSMenu(), start = self.asked.prefix(40).replacingOccurrences(of: "\n", with: " ")
+        let kind = marked == nil ? local("Copied: ", "Kopiert: ") : local("Marked: ", "Markiert: ")
+        menu.addItem(withTitle: self.asked.isEmpty ? local("Mark or copy a text first", "Erst einen Text markieren oder kopieren") : kind + start + (self.asked.count > 40 ? "…" : ""), action: nil, keyEquivalent: "")
+        if !self.asked.isEmpty {
+          menu.addItem(.separator())
+          for (at, one) in Asking.allCases.enumerated() { self.add(menu, one.title, #selector(self.askClaude)).tag = at }
+          if Kit.voice.isOn() { self.add(menu, Kit.voice.title, #selector(self.readMarked)) }
+        }
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+      }
+    }
+  }
+  @objc private func askClaude(_ from: NSMenuItem) {
+    hand(Asking.allCases[from.tag].draft(asked))
+  }
+  private func hand(_ draft: String) {
+    if let link = Asking.link(draft) { return visit(link) }
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(draft, forType: .string)
+    visit(Asking.empty)
+    say(local("Too long: paste it with ⌘V", "Zu lang: mit ⌘V einfügen"))
+  }
   @objc private func kickOff() {
     isHidden = false
     if isStill { return say(local("Too much motion for now", "Bewegung ist am Mac ausgeschaltet")) }
@@ -1021,10 +1644,14 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   private func openPage() { NSWorkspace.shared.open(Update.page) }
 
-  private func ask(_ title: String, _ text: String, _ choices: [(String, () -> Void)]) {
+  private func ask(_ title: String, _ text: String, _ choices: [(String, () -> Void)], over: (all: NSView, first: NSView)? = nil) {
     let alert = NSAlert()
     (alert.messageText, alert.informativeText) = (title, text)
     choices.forEach { alert.addButton(withTitle: $0.0) }
+    if let over {
+      alert.accessoryView = over.all
+      alert.window.initialFirstResponder = over.first
+    }
     NSApp.activate(ignoringOtherApps: true)
     let i = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
     if choices.indices.contains(i) { choices[i].1() }

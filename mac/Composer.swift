@@ -1,5 +1,26 @@
 import Foundation
 
+/// A web page in the window. A preview beside the chat is one of its own, and can be the larger one.
+struct WebPage {
+  let url: URL?, frame: CGRect
+  private var isContent: Bool { url != nil && url?.isFileURL == false }
+  private var isClaude: Bool { isContent && (url?.host == "claude.ai" || url?.host?.hasSuffix(".claude.ai") == true) }
+  var isChat: Bool { isClaude && (Words.isChat(url?.path ?? "") || Words.isCode(url?.path ?? "")) }
+
+  /// The chat, unless another page hides all of it; without one the largest. Tells its place in the list.
+  static func main(_ pages: [WebPage]) -> Int? {
+    func largest(_ all: [Int]) -> Int? {
+      all.reduce(nil as Int?) { best, one in
+        best.map { pages[$0].frame.width * pages[$0].frame.height >= pages[one].frame.width * pages[one].frame.height } == true ? best : one
+      }
+    }
+    guard let chat = largest(pages.indices.filter { pages[$0].isChat }) else { return largest(Array(pages.indices)) }
+    // The app's own frame, a file, holds the chat and hides nothing.
+    guard let over = largest(pages.indices.filter { pages[$0].isContent }) else { return chat }
+    return pages[over].frame.insetBy(dx: -2, dy: -2).contains(pages[chat].frame) ? over : chat
+  }
+}
+
 /// The message box: its text field and the buttons in a row with it. A preview
 /// or another panel beside the chat has fields and buttons of its own, some at
 /// the same height, so only what adjoins the field counts.
@@ -16,8 +37,11 @@ struct Composer {
     let all = fields.filter { $0.width > 200 }.sorted { $0.maxY > $1.maxY }
       .map { Composer(around: $0, buttons) }
     let open = all.filter { $0.buttons.contains { Words.isSend($0.name) } }
+    // Of two beside each other the chat's is the left one, however low a panel's is.
     var found = open.first ?? all.first
-    found?.side = open.dropFirst().map { CGRect(x: $0.field.minX - 10, y: $0.field.minY - 10, width: $0.right - $0.field.minX + 20, height: $0.field.height + 20) }
+    if let last = found { found = open.filter { $0.right < last.field.minX }.min { $0.field.minX < $1.field.minX } ?? last }
+    let own = found?.field
+    found?.side = open.filter { $0.field != own }.map { CGRect(x: $0.field.minX - 10, y: $0.field.minY - 10, width: $0.right - $0.field.minX + 20, height: $0.field.height + 20) }
     return found
   }
 
@@ -42,6 +66,11 @@ struct Composer {
 
   /// In the chat's own column, not in a sidebar or a panel beside it.
   func isInColumn(_ one: CGRect) -> Bool { one.maxX > field.minX - 70 && one.minX < right + 70 }
+
+  /// Right below the message box, not in a panel beside it.
+  static func isUnder(_ one: CGRect, _ field: CGRect) -> Bool {
+    one.midY > field.maxY && one.midY < field.maxY + 90 && one.minX > field.minX - 70 && one.maxX < field.maxX + 150
+  }
 
   /// What stands at the bottom of the window to the left and right of the message box.
   static func low(_ all: [CGRect], on ground: CGFloat, beside box: Composer) -> [CGRect] {

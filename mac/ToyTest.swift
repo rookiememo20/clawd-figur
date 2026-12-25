@@ -630,11 +630,14 @@ func toyTest() -> Int {
   for (name, used, ends) in [("a", 20, 9000), ("b", 38, 8999), ("c", 99, 4000), ("d", 97, 99_000), ("e", 400, 9000)] {
     try? Data("{\"at\":1,\"isHis\":true,\"hours\":{\"used\":\(used),\"ends\":\(ends * 1000)}}".utf8).write(to: URL(fileURLWithPath: hoursIn + "local_\(name).json"))
   }
-  check("5 Stunden aus den Code-Tabs", Told.hours(in: hoursIn, at: 5000) == 38 && Told.hours(in: hoursIn, at: 9001) == nil && Told.hours(in: hoursIn + "x/", at: 5000) == nil)
-  for (last, hours, want) in [((80, "WEEK"), 38, (38, "5H")), ((95, "WEEK"), 38, (95, "WEEK")), ((41, "5H"), 38, (41, "5H")), ((80, "WEEK"), nil, (80, "WEEK")), (nil, 38, (38, "5H"))]
-    as [((Int, String)?, Int?, (Int, String))] {
-    let got = Told.shown(last.map { ($0.0, $0.1) }, hours)
-    check("Akku: \(want)", got?.percent == want.0 && got?.limit == want.1)
+  check("5 Stunden aus den Code-Tabs", Told.hours(in: hoursIn, at: 5000)?.used == 38 && Told.hours(in: hoursIn, at: 9001) == nil && Told.hours(in: hoursIn + "x/", at: 5000) == nil)
+  try? Data("{\"at\":1,\"isHis\":true,\"week\":{\"used\":91,\"ends\":500000000}}".utf8).write(to: URL(fileURLWithPath: hoursIn + "local_w.json"))
+  check("die Woche aus den Code-Tabs", Told.hours(in: hoursIn, at: 5000, isWeek: true)?.used == 91 && Told.hours(in: hoursIn, at: 5000)?.used == 38)
+  for (last, hours, week, isWeek, want) in [((95, "WEEK"), 38, nil, false, (38, "5H")), ((41, "5H"), 38, 91, false, (41, "5H")), ((80, "WEEK"), nil, nil, false, (80, "WEEK")), (nil, 38, nil, false, (38, "5H")),
+    ((41, "5H"), 38, 91, true, (91, "WEEK")), ((95, "WEEK"), 38, 91, true, (95, "WEEK")), ((41, "5H"), 38, nil, true, (41, "5H")), ((41, "5H"), nil, 100, false, (100, "WEEK")), ((100, "5H"), nil, 60, true, (100, "5H")), ((40, ""), nil, nil, true, (40, ""))]
+    as [((Int, String)?, Int?, Int?, Bool, (Int, String))] {
+    let got = Told.shown(last.map { ($0.0, $0.1) }, hours: hours, week: week, isWeek: isWeek)
+    check("Akku: \(want), Woche gewählt: \(isWeek)", got?.percent == want.0 && got?.limit == want.1)
   }
   check("Seiten im Code-Tab", Words.session("/epitaxy/\(id)") == id && Words.session("/code/\(id)/x") == id && Words.session("/epitaxy/session_0123456789") == nil
     && Words.session("/chat/\(id)") == nil && Words.session("/epitaxy/local_..") == nil && Words.session("/epitaxy") == nil)
