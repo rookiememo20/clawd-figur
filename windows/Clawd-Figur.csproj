@@ -3,7 +3,7 @@
     <TargetFramework>net48</TargetFramework>
     <OutputType>WinExe</OutputType>
     <AssemblyName>Clawd-Figur</AssemblyName>
-    <Version>0.20.1</Version>
+    <Version>0.20.2</Version>
     <LangVersion>7.3</LangVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DebugType>none</DebugType>

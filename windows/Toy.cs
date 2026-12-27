@@ -455,7 +455,17 @@ public sealed class Toy
 
     void HeadHome()
     {
-        // Home, wherever that is: no screen's border is in his way up there.
+        // Home, wherever that is: no border between him and there is in his way. Held to
+        // the other screen alone, he was set back to it each time he flew past his place.
+        if (walls != null && own != null)
+        {
+            Limits there = walls.Value, mine = own.Value;
+            walls = new Limits
+            {
+                Left = Math.Max(0, Math.Max(there.Left, mine.Left)), Right = Math.Min(0, Math.Min(there.Right, mine.Right)),
+                Up = Math.Max(0, Math.Max(there.Up, mine.Up)), Down = Math.Min(0, Math.Min(there.Down, mine.Down)),
+            };
+        }
         Now = Phase.Homing;
         HasChute = isAway = false;
     }
