@@ -20,7 +20,7 @@ export type Mood =
   | 'dance'
   | 'study'
 
-export type CostumeName = 'original' | 'mathe' | 'mechanik' | 'gogh' | 'code' | 'boxer' | 'weihnachten' | 'silvester' | 'pirat' | 'astronaut' | 'detektiv' | Paint
+export type CostumeName = 'original' | 'mathe' | 'mechanik' | 'gogh' | 'code' | 'boxer' | 'weihnachten' | 'silvester' | 'pirat' | 'astronaut' | 'detektiv' | 'flummi' | 'turboflummi' | 'komet' | 'raeuber' | 'amor' | 'hase' | 'schatten' | 'schleife' | 'nachteule' | 'gecko' | 'einauge' | Paint
 
 /** Costumes that change only his own colour. */
 export type Paint =
