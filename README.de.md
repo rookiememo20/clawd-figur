@@ -102,7 +102,7 @@ Neu ab 0.20.1, in der Mac-App und in der Windows-App. **Halte ihn kurz gedrückt
 
 Es gibt **Original**, **Mathe**, **Mechanik**, **Van Gogh** und **Code**. Clawd merkt sich die Auswahl.
 
-**Sechs weitere kommen von selbst** am 22., 24. und 30. Dezember und am 1., 5. und 9. Januar. Dafür brauchst du kein weiteres Update: Ab dem Tag stehen sie in seinem Menü.
+**Siebzehn weitere kommen von selbst** am 22., 24. und 30. Dezember, am 1., 5. und 9. Januar, am 14., 15., 16., 17. und 26. Februar, am 5., 12., 19. und 26. März und am 2. April. Dafür brauchst du kein weiteres Update: Ab dem Tag stehen sie in seinem Menü.
 
 ![Clawd in Blau, Grün, Rosa, Lila, Türkis, Gold und Diamant](farben.gif)
 
