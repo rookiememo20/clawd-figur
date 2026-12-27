@@ -206,6 +206,33 @@ func toyTest() -> Int {
       }
     }
   }
+  // From another screen as well he gets home in one go, and is never set back to its border.
+  let mine = Toy.Limits(left: 1150, right: -600, up: 900, down: -95)
+  for (side, there) in [("rechts", Toy.Limits(left: -712, right: -2520, up: 900, down: -95)), ("links", Toy.Limits(left: 3180, right: 1262, up: 880, down: -60)),
+                        ("oben", Toy.Limits(left: 1150, right: -600, up: 1980, down: 1000)), ("unten", Toy.Limits(left: 1150, right: -600, up: -190, down: -1100))] {
+    for flight in [Flight.wings, .jet] {
+      var longest = 0.0, slowest = 0
+      for (x, y) in [(0.0, 0.0), (900, 700), (-900, 700), (2400, 0), (-2400, 0), (0, 2300), (0, -2300)] {
+        for (across, along) in [(0.1, 0.1), (0.5, 0.5), (0.9, 0.9), (0.1, 0.9), (0.9, 0.1)] {
+          toy = Toy()
+          toy.press(him, .idle)
+          let from = CGPoint(x: there.right + (there.left - there.right) * across, y: there.down + (there.up - there.down) * along)
+          for i in 0...6 { toy.drag(CGPoint(x: from.x + x * Double(i) / 60, y: from.y + y * Double(i) / 60), there, own: mine, at: 5 + Double(i) / 60) }
+          (toy.flight, toy.boxLeft) = (flight, 480)
+          toy.release(him, .idle, isStill: false, at: 5.11)
+          var steps = 0
+          while toy.phase != .home, steps < 900 {
+            let old = (x: toy.dx, y: toy.dy)
+            toy.move(Toy.frame, room: 600)
+            steps += 1
+            if toy.phase != .home { longest = max(longest, abs(toy.dx - old.x), abs(toy.dy - old.y)) }
+          }
+          slowest = max(slowest, steps)
+        }
+      }
+      check("\(flight.title): vom Bildschirm \(side) in einem Zug heim (\(slowest) Schritte, höchstens \(Int(longest)) Punkte auf einmal)", slowest < 450 && longest < 100)
+    }
+  }
   toy = high(.jet)
   ran(&toy, 1)
   toy.press(CGPoint(x: toy.dx + 50, y: toy.dy + 20), .idle)

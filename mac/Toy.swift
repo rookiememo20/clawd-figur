@@ -370,7 +370,11 @@ struct Toy {
   }
 
   private mutating func headHome() {
-    // Home, wherever that is: no screen's border is in his way up there.
+    // Home, wherever that is: no border between him and there is in his way. Held to
+    // the other screen alone, he was set back to it each time he flew past his place.
+    if let there = walls, let own {
+      walls = Limits(left: max(0, there.left, own.left), right: min(0, there.right, own.right), up: max(0, there.up, own.up), down: min(0, there.down, own.down))
+    }
     (phase, hasChute, isAway) = (.homing, false, false)
   }
 
