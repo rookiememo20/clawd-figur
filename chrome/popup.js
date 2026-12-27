@@ -1,7 +1,7 @@
 // German in a German browser, English everywhere else.
 const isGerman = chrome.i18n.getUILanguage().startsWith('de')
 const local = (english, german) => (isGerman ? german : english)
-const TITLES = { mathe: 'Math', mechanik: 'Mechanic', weihnachten: 'Santa', silvester: 'New Year', pirat: 'Pirate', detektiv: 'Detective' }
+const TITLES = { mathe: 'Math', mechanik: 'Mechanic', weihnachten: 'Santa', silvester: 'New Year', pirat: 'Pirate', detektiv: 'Detective', flummi: 'Bouncy', turboflummi: 'Turbo Bouncy', komet: 'Comet', raeuber: 'Robber', amor: 'Cupid', hase: 'Easter Bunny', schatten: 'Shadow', schleife: 'Sugar Bow', nachteule: 'Night Owl', gecko: 'Gecko', einauge: 'One-Eye' }
 
 if (isGerman) {
   document.documentElement.lang = 'de'
@@ -20,7 +20,7 @@ for (const [name, { title }] of inTurn) {
   const row = new Option(local(TITLES[name] ?? title, title), name)
   if (!isOpen(name)) {
     const at = opening(name)
-    const month = at.getMonth() === 11 ? 'Dec' : 'Jan'
+    const month = { 11: 'Dec', 0: 'Jan', 1: 'Feb', 2: 'Mar' }[at.getMonth()] ?? 'Apr'
     row.text = local(`??? (from ${month} ${at.getDate()})`, `??? (ab ${at.getDate()}.${at.getMonth() + 1}.)`)
     row.disabled = true
   }
