@@ -79,7 +79,7 @@ sealed class Figure : Pane
     List<string> tour = new List<string>();
     readonly NotifyIcon tray = new NotifyIcon();
     readonly Hand hand = new Hand(), guestHand = new Hand();
-    readonly Pane yard, ball, guest, lead;
+    readonly Pane yard, ball, guest, lead, aura;
     readonly Leash leash = new Leash();
     /// <summary>Without his pet, and until when one is here to try.</summary>
     bool isAlone = Stored("isAlone") == "1";
@@ -199,6 +199,8 @@ sealed class Figure : Pane
         guest = new Pane(DrawGuest);
         lead = new Pane(to => PaintBig(to, leash.Blocks(toy, Native.HasAnimation() ? tick : 0, extras.Pet, hop, mood == Mood.Asleep), 0, 0, Dot));
         crew = new Pane(DrawCrew);
+        // Long arms, lightning and the beam, around him wherever he is.
+        aura = new Pane(to => PaintFine(to, toy.Power.Blocks(toy.Dx, toy.Dy, toy.Tick), 0, 0, Dot));
         costume = Wearable(Costume.Named(Stored(CostumeName)));
         double.TryParse(Stored("focusEnds"), NumberStyles.Float, CultureInfo.InvariantCulture, out focusEnds);
 
@@ -265,6 +267,7 @@ sealed class Figure : Pane
         if (toy.IsGrabbed && !Native.IsPressed()) LetGo();
         toy.CanPlay = Feature.Play.IsOpen;
         toy.CanThrow = Feature.Throwing.IsOpen;
+        toy.Power.Worn = Native.HasAnimation() ? Power.KindOf(costume.Id) : Power.Kind.None;
         toy.Flight = Flights.Own(progress.Level, flight, Feature.Clock());
         brain.GetsBored = Feature.Alone.IsOpen;
         // In the hand he stays, whatever comes to the front.
@@ -563,7 +566,7 @@ sealed class Figure : Pane
         leash.Settle();
         quick.Stop();
         hand.Rest();
-        foreach (var one in new Form[] { this, lead, yard, crew, ball }) if (one.Visible) one.Visible = false;
+        foreach (var one in new Form[] { this, lead, yard, crew, ball, aura }) if (one.Visible) one.Visible = false;
         return false;
     }
 
@@ -751,7 +754,7 @@ sealed class Figure : Pane
         var passed = Math.Min(0.1, Math.Max(0, Now - movedAt));
         movedAt = Now;
         if (toy.IsGrabbed) Drag();
-        var wasMoving = toy.IsMoving;
+        var wasMoving = toy.NeedsClock;
         if (wasMoving)
         {
             toy.Move(passed, playRoom);
@@ -802,6 +805,13 @@ sealed class Figure : Pane
         Invalidate();
         if (!quick.Enabled) { movedAt = Now; quick.Start(); }
 
+        var wasBusy = aura.Visible;
+        aura.Stand(toy.Power.IsBusy, new Rectangle((int)Math.Round(home.X - toy.Dx * Unit) + (Power.CornerX - Power.RoomWide) / Pixel * Dot,
+            (int)Math.Round(home.Y - toy.Dy * Unit) + (Power.CornerY - Power.RoomHigh) / Pixel * Dot, Power.RoomWide / Pixel * Dot, Power.RoomHigh / Pixel * Dot));
+        if (aura.Visible) aura.Invalidate();
+        // Behind him, so that his arms come from under him.
+        if (aura.Visible && !wasBusy) Native.KeepOnTop(Handle);
+
         yard.Stand(extras.Yard.Count > 0, new Rectangle(home.X - (Scene.Width + 24) * Dot, home.Y - Scene.Height * Dot, 24 * Dot, Scene.Height * Dot));
         if (yard.Visible) yard.Invalidate();
 
@@ -842,14 +852,16 @@ sealed class Figure : Pane
         if (toy.Flying == Flight.Chute) PaintBig(to, Scene.Chute(beat), left, top, Dot);
         if (toy.Flying == Flight.Jet) PaintBig(to, Scene.Jetpack(him, beat), left, top, Dot);
         if (toy.Flying == Flight.Wings) PaintBig(to, Scene.Wings(him, beat), left, top, Dot);
-        PaintFine(to, costume.Dress(him, beat), left, top, Dot);
-        if (!isPlaying)
+        var disguise = toy.Power.Disguise(toy.Tick);
+        var look = disguise == null ? costume : Costume.Named(disguise);
+        PaintFine(to, toy.Power.Squash(look.Dress(toy.Power.Bare(him), beat)), left, top, Dot);
+        if (!isPlaying && !toy.Power.IsBouncing)
         {
             // As he dances he wears them anyway; they would hide his arms held up.
             if (extras.HasMusic && pose != Mood.Dance && pose != Mood.Wave && pose != Mood.Cheer) PaintBig(to, Scene.Headphones(him), left, top, Dot);
-            PaintBig(to, Scene.Adorn(pose, beat, extras), left, top, Dot);
+            PaintBig(to, Scene.Adorn(pose, beat, extras.Under(look)), left, top, Dot);
         }
-        else PaintBig(to, Scene.Written(toy.Ball.Score.ToString(), Scene.White), left, top, Dot);
+        else if (isPlaying) PaintBig(to, Scene.Written(toy.Ball.Score.ToString(), Scene.White), left, top, Dot);
         if (toy.CookieAt != null)
         {
             // Whole, however far it is pulled.
@@ -1960,6 +1972,7 @@ sealed class Figure : Pane
             : one.Id == "silvester" ? Local.Of("New Year", one.Title)
             : one.Id == "pirat" ? Local.Of("Pirate", one.Title)
             : one.Id == "detektiv" ? Local.Of("Detective", one.Title)
+            : NewCostumes.English.ContainsKey(one.Id) ? Local.Of(NewCostumes.English[one.Id], one.Title)
             : one.Paint != null ? Local.Of(char.ToUpperInvariant(one.Id[0]) + one.Id.Substring(1), one.Title) : one.Title;
     }
 
@@ -1967,7 +1980,7 @@ sealed class Figure : Pane
     static string RiddleOf(Costume one)
     {
         var at = one.Opening;
-        return Local.Of("??? (from " + (at.Month == 12 ? "Dec " : "Jan ") + at.Day + ")", "??? (ab " + at.Day + "." + at.Month + ".)");
+        return Local.Of("??? (from " + (at.Month == 12 ? "Dec " : at.Month == 1 ? "Jan " : at.Month == 2 ? "Feb " : at.Month == 3 ? "Mar " : "Apr ") + at.Day + ")", "??? (ab " + at.Day + "." + at.Month + ".)");
     }
 
     static string Short(string text, int most) { return text.Length <= most ? text : text.Substring(0, most) + "…"; }

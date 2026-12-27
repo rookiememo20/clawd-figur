@@ -41,7 +41,8 @@ public sealed class Costume
 
     public static readonly Costume Original = new Costume { Id = "original", Title = "Original" };
 
-    public static readonly Costume[] All =
+    public static Costume[] All { get { return every; } }
+    static readonly Costume[] old =
     {
         Original,
         new Costume
@@ -896,6 +897,8 @@ public sealed class Costume
         },
     };
 
+    static readonly Costume[] every = old.Concat(NewCostumes.All).ToArray();
+
     /// <summary>
     /// Costumes that come one after another, see Feature.HasCome.
     /// Nothing has to be loaded for them.
@@ -908,6 +911,17 @@ public sealed class Costume
         { "silvester", new DateTime(2027, 1, 1, 0, 0, 0) },
         { "astronaut", new DateTime(2027, 1, 5, 17, 0, 0) },
         { "detektiv", new DateTime(2027, 1, 9, 17, 0, 0) },
+        { "amor", new DateTime(2027, 2, 14, 17, 0, 0) },
+        { "flummi", new DateTime(2027, 2, 15, 17, 0, 0) },
+        { "turboflummi", new DateTime(2027, 2, 15, 17, 0, 0) },
+        { "komet", new DateTime(2027, 2, 16, 17, 0, 0) },
+        { "raeuber", new DateTime(2027, 2, 17, 17, 0, 0) },
+        { "schatten", new DateTime(2027, 2, 26, 17, 0, 0) },
+        { "schleife", new DateTime(2027, 3, 5, 17, 0, 0) },
+        { "nachteule", new DateTime(2027, 3, 12, 17, 0, 0) },
+        { "gecko", new DateTime(2027, 3, 19, 17, 0, 0) },
+        { "hase", new DateTime(2027, 3, 26, 17, 0, 0) },
+        { "einauge", new DateTime(2027, 4, 2, 17, 0, 0) },
     };
 
     /// <summary>The local time it comes, or the beginning of time for one that was always there.</summary>

@@ -30,6 +30,17 @@ public sealed class Extras
     /// <summary>Left of the focus time, 0 outside it.</summary>
     public int Minutes;
 
+    /// <summary>What a costume wears on its head itself needs the room there.</summary>
+    public Extras Under(Costume one)
+    {
+        if (one.CoreY >= 0) return this;
+        var rest = (Extras)MemberwiseClone();
+        rest.HasCrown = false;
+        if (rest.Worn != null && IsOnHead(rest.Worn.Value)) rest.Worn = null;
+        if (rest.Part == DayPart.Night) rest.Part = DayPart.Day;
+        return rest;
+    }
+
     public List<Thing> Yard
     {
         get

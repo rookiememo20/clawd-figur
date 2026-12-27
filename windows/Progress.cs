@@ -42,11 +42,11 @@ public sealed class Feature
     public bool IsOpen { get { return IsOpenAt(Clock()); } }
     /// <summary>
     /// The person's own clock or the German one, whichever is there first: by that one it is announced.
-    /// All of it comes in winter, when German time is an hour ahead.
     /// </summary>
     public static bool HasCome(DateTime at, DateTime now, TimeSpan? offset = null)
     {
-        return now >= at || now >= at.AddHours(-1) + (offset ?? TimeZoneInfo.Local.GetUtcOffset(now));
+        // shortcut: summer time is April to September, look again for a day in late March or October.
+        return now >= at || now >= at.AddHours(at.Month > 3 && at.Month < 10 ? -2 : -1) + (offset ?? TimeZoneInfo.Local.GetUtcOffset(now));
     }
     public bool IsOpenAt(DateTime now) { return HasCome(at, now); }
 

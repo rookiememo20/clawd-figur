@@ -99,7 +99,7 @@ public sealed class Toy
     {
         get
         {
-            var isLetGo = Now == Phase.Fall && target == null && CanThrow && Flight == global::Flight.Wings;
+            var isLetGo = Now == Phase.Fall && target == null && CanThrow && Flight == global::Flight.Wings && !Power.IsBouncing;
             return Now == Phase.Homing || HasChute || isLetGo ? Flight : null;
         }
     }
@@ -115,6 +115,10 @@ public sealed class Toy
 
     public bool IsHeld { get { return Now == Phase.Held; } }
     public bool IsGrabbed { get { return isGrabbed || hasCookie; } }
+    /// <summary>What his costume lets him do, and whether that needs the quick clock too.</summary>
+    public readonly Power Power = new Power();
+    public bool NeedsClock { get { return IsMoving || Power.IsBusy || (Power.IsRubber && IsHeld); } }
+    public int Tick { get { return tick; } }
     /// <summary>Whether he needs the quick clock. Dizzy he stands still, but walks on after.</summary>
     public bool IsMoving { get { return (Now != Phase.Home && Now != Phase.Held) || Ball != null; } }
     public int Beat { get { return tick - eatFrom; } }
@@ -158,9 +162,11 @@ public sealed class Toy
         if (Now == Phase.Walk) return Mood.Walk;
         // A question to the person is more important than a cuddle.
         if (mood == Mood.Wave) return mood;
+        if (Power.Blast != null) return Mood.Idle;
         if (Beat < EatTicks) return Mood.Eat;
         if (tick < angryUntil) return Mood.Angry;
         if (tick < roundUntil) return Mood.Round;
+        if (Power.IsTired(tick)) return Mood.Pant;
         return tick < petUntil ? Mood.Petted : mood;
     }
 
@@ -222,6 +228,7 @@ public sealed class Toy
             HasChute = false;
             target = null;
             trail.Clear();
+            Power.Stop();
         }
         Dx = Math.Min(Math.Max(x, limits.Right), Math.Max(limits.Left, limits.Right));
         Dy = Math.Min(Math.Max(y, limits.Down), Math.Max(limits.Up, limits.Down));
@@ -260,7 +267,7 @@ public sealed class Toy
             petUntil = 0;
             clicks.Clear();
         }
-        else if (tick >= angryUntil) petUntil = tick + PetTicks;
+        else if (tick >= angryUntil) { petUntil = tick + PetTicks; Power.Fire(); }
     }
 
     public void Feed()
@@ -284,6 +291,7 @@ public sealed class Toy
         walls = own = null;
         target = null;
         trail.Clear();
+        Power.Stop();
     }
 
     void Drop(double now)
@@ -303,11 +311,13 @@ public sealed class Toy
                 var part = Math.Min(1, Fastest / fast);
                 push = x * part;
                 speed = -y * part;
+                Power.ThrowOff(tick);
+                if (Power.IsBouncing) { push = x / fast * Power.SpeedAt(tick); speed = -y / fast * Power.SpeedAt(tick); }
             }
         }
         trail.Clear();
         // From under his place he leaps up to it.
-        if (Dy < 0 && !isAway && IsAtBox(Dx + Width / 2)) speed = Math.Min(speed, -Math.Sqrt(2 * Gravity * (40 - Dy)));
+        if (Dy < 0 && !isAway && !Power.IsBouncing && IsAtBox(Dx + Width / 2)) speed = Math.Min(speed, -Math.Sqrt(2 * Gravity * (40 - Dy)));
     }
 
     // His way home.
@@ -489,12 +499,39 @@ public sealed class Toy
         if (Dy < 0 && Dy < edge.Down && speed > 0) { Dy = edge.Down; speed = 0; }
     }
 
+    /// <summary>Made of rubber he keeps his speed off every side, as long as it lasts.</summary>
+    void Bounce(double dt)
+    {
+        if (walls == null) return;
+        var fast = Power.SpeedAt(tick);
+        speed += Gravity * 0.4 * dt;
+        Dx += push * dt;
+        Dy -= speed * dt;
+        Floor = GroundUnder(Dx + Width / 2);
+        double right = walls.Value.Right, left = Math.Max(walls.Value.Left, right), up = Math.Max(walls.Value.Up, Floor);
+        Power.Side? side = null;
+        if (Dx > left && push > 0) { Dx = left; push = -push; side = Power.Side.Left; }
+        else if (Dx < right && push < 0) { Dx = right; push = -push; side = Power.Side.Right; }
+        if (Dy > up && speed < 0) { Dy = up; speed = -speed; side = Power.Side.Top; }
+        else if (Dy < Floor && speed > 0) { Dy = Floor; speed = -speed; side = Power.Side.Bottom; }
+        high = Dy;
+        if (side == null) return;
+        // Always aslant, so that he comes around everywhere.
+        push = (push < 0 ? -1 : 1) * Math.Max(Math.Abs(push), fast * 0.4);
+        speed = (speed < 0 ? -1 : 1) * Math.Max(Math.Abs(speed), fast * 0.5);
+        var part = fast / Math.Sqrt(push * push + speed * speed);
+        push *= part;
+        speed *= part;
+        Power.Bump(side.Value);
+    }
+
     /// <summary>
     /// One step through the air: off the edges of the screen, on a parachute from
     /// high up, and onto the first window top on his way.
     /// </summary>
     void Fly(double dt)
     {
+        if (Power.IsBouncing && target == null) { Bounce(dt); return; }
         speed += Gravity * dt;
         if (target != null)
         {
@@ -607,6 +644,15 @@ public sealed class Toy
 
     /// <summary>One step of the quick clock. `room` is the width left of him to play in.</summary>
     public void Move(double dt, double room)
+    {
+        MoveOn(dt, room);
+        var wasBouncing = Power.IsBouncing;
+        Power.Move(dt, Dx, Dy, IsHeld || (Now == Phase.Fall && wasBouncing));
+        // Spent, he comes down like after any throw.
+        if (wasBouncing && !Power.IsBouncing && Now == Phase.Fall) { push *= 0.25; speed *= 0.25; }
+    }
+
+    void MoveOn(double dt, double room)
     {
         if (Ball != null) { Play(dt, room); return; }
         if (Now == Phase.Fall) Fly(dt);
