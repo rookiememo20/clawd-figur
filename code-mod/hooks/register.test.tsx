@@ -52,7 +52,7 @@ const limit = (percentUsed: number, resetsAt?: string) => ({
 })
 
 // After the last costume has come, unless a test is about the days before.
-const LATER = new Date(2027, 1, 1, 12).getTime()
+const LATER = new Date(2027, 3, 3, 12).getTime()
 
 const said = (pids: number[], device = 'BuiltInSpeakerDevice') =>
   `Assertion status system-wide:\n   pid 28925(Claude): [0x0001] 00:00:20 NoIdleSleepAssertion named: "Electron"  \n${pids
@@ -1762,12 +1762,23 @@ test('each costume comes at its own hour, by the clock of the place', () => {
     ['silvester', new Date(2027, 0, 1, 0), 'Jan 1'],
     ['astronaut', new Date(2027, 0, 5, 17), 'Jan 5'],
     ['detektiv', new Date(2027, 0, 9, 17), 'Jan 9'],
+    ['amor', new Date(2027, 1, 14, 17), 'Feb 14'],
+    ['flummi', new Date(2027, 1, 15, 17), 'Feb 15'],
+    ['turboflummi', new Date(2027, 1, 15, 17), 'Feb 15'],
+    ['komet', new Date(2027, 1, 16, 17), 'Feb 16'],
+    ['raeuber', new Date(2027, 1, 17, 17), 'Feb 17'],
+    ['schatten', new Date(2027, 1, 26, 17), 'Feb 26'],
+    ['schleife', new Date(2027, 2, 5, 17), 'Mar 5'],
+    ['nachteule', new Date(2027, 2, 12, 17), 'Mar 12'],
+    ['gecko', new Date(2027, 2, 19, 17), 'Mar 19'],
+    ['hase', new Date(2027, 2, 26, 17), 'Mar 26'],
+    ['einauge', new Date(2027, 3, 2, 17), 'Apr 2'],
   ] as const
-  days.forEach(([name, at, day], ahead) => {
+  days.forEach(([name, at, day]) => {
     expect(isOpen(name, at.getTime() - 1)).toBe(false)
     expect(isOpen(name, at.getTime())).toBe(true)
     expect(dayOpened(name)).toBe(day)
-    expect(daysAhead(at.getTime() - 1)).toEqual(days.slice(ahead).map(one => one[2]))
+    expect(daysAhead(at.getTime() - 1)).toEqual([...new Set(days.filter(one => one[1] >= at).map(one => one[2]))])
   })
   expect(daysAhead(LATER)).toEqual([])
   for (const name of ['original', 'mathe', 'mechanik', 'gogh', 'code'] as const) {
@@ -1784,6 +1795,10 @@ test('west of Germany it comes by the German clock, east of it by the own', () =
   const own = new Date(2026, 11, 22, 17).getTime()
   expect(isOpen('boxer', Math.min(german, own) - 1)).toBe(false)
   expect(isOpen('boxer', Math.min(german, own))).toBe(true)
+  // In April German clocks are two hours ahead.
+  const spring = Math.min(Date.UTC(2027, 3, 2, 15), new Date(2027, 3, 2, 17).getTime())
+  expect(isOpen('einauge', spring - 1)).toBe(false)
+  expect(isOpen('einauge', spring)).toBe(true)
 })
 
 test('a costume ahead stays shut and unnamed, and opens while he runs', async ($, on) => {
@@ -1793,8 +1808,8 @@ test('a costume ahead stays shut and unnamed, and opens while he runs', async ($
   expect(await costume()).toBe('original')
   expect(kept.has('costume')).toBe(false)
   const before = await $.command.run({ ...command, args: 'help' })
-  expect(before.text).not.toMatch(/boxer|santa|pirate|new year|astronaut|detective/)
-  expect(before.text).toMatch(/Dec 22, Dec 24, Dec 30, Jan 1, Jan 5, Jan 9/)
+  expect(before.text).not.toMatch(/boxer|santa|pirate|new year|astronaut|detective|cupid|bouncy|comet|robber|shadow|sugar|owl|gecko|bunny|one-eye/)
+  expect(before.text).toMatch(/Dec 22, Dec 24, Dec 30, Jan 1, Jan 5, Jan 9, Feb 14, Feb 15, Feb 16, Feb 17, Feb 26, Mar 5, Mar 12, Mar 19, Mar 26, Apr 2/)
   await clock.advance(60_000)
   await $.command.run({ ...command, args: 'boxer' })
   expect(await costume()).toBe('boxer')
@@ -1815,7 +1830,7 @@ test('a costume kept from before its day waits for it', async ($, on) => {
 test('with all of them there the help says nothing of days', async ($, on) => {
   await start($, on, [], {}, LATER)
   const ran = await $.command.run({ ...command, args: 'help' })
-  expect(ran.text).toMatch(/Costumes: .*new year, pirate, astronaut, detective\nColors/)
+  expect(ran.text).toMatch(/Costumes: .*new year, pirate, astronaut, detective, cupid, bouncy, turbo bouncy, comet, robber, shadow, sugar bow, night owl, gecko, easter bunny, one-eye\nColors/)
 })
 
 const LEARNED = [
