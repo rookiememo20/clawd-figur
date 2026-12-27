@@ -42,6 +42,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var panel: Pane!, yardPanel: Pane!, ballPanel: Pane!, peekPanel: Pane!, crewPanel: Pane!
   private let lead = LeashView(frame: NSRect(x: 0, y: 0, width: Leash.side, height: Leash.side))
   private var leash = Leash(), leashPanel: Pane!
+  private let aura = PowerView(frame: NSRect(origin: .zero, size: Power.room))
+  private var auraPanel: Pane!
   /// Without his pet, and until when one is here to try.
   private var isAlone = UserDefaults.standard.bool(forKey: "isAlone"), petUntil = 0.0
   private let crew = CrewView(frame: NSRect(origin: .zero, size: CrewView.size))
@@ -133,6 +135,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     peekPanel = Pane(guest)
     crewPanel = Pane(crew)
     leashPanel = Pane(lead)
+    auraPanel = Pane(aura)
     yard.hasLeash = true
     fit()
     // Who has him already is told only what is new.
@@ -175,7 +178,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// Every window of his as large as he is.
   private func fit() {
-    let sizes = [(panel!, room), (yardPanel!, YardView.size), (ballPanel!, NSSize(width: BallView.side, height: BallView.side)), (crewPanel!, CrewView.size), (leashPanel!, NSSize(width: Leash.side, height: Leash.side))]
+    let sizes = [(panel!, room), (yardPanel!, YardView.size), (ballPanel!, NSSize(width: BallView.side, height: BallView.side)), (crewPanel!, CrewView.size), (leashPanel!, NSSize(width: Leash.side, height: Leash.side)), (auraPanel!, Power.room)]
     for (one, size) in sizes {
       one.setContentSize(NSSize(width: size.width * zoom, height: size.height * zoom))
       one.contentView?.setBoundsSize(size)
@@ -335,7 +338,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// The quick clock runs only while he or his pet falls, walks or plays.
   private func hurry() {
-    guard toy.isMoving || isLeashMoving, quick == nil else { return }
+    guard toy.needsClock || isLeashMoving, quick == nil else { return }
     let quick = Timer(timeInterval: Toy.frame, repeats: true) { [weak self] _ in
       guard let self else { return }
       toy.move(Toy.frame, room: playRoom)
@@ -346,7 +349,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if isBest { remember { $0.best = score } }
         say(isBest ? local("\(score)! New record!", "\(score)! Neuer Rekord!") : local("\(score)! Best: \(progress.best)", "\(score)! Rekord: \(progress.best)"))
       }
-      if !toy.isMoving && !isLeashMoving {
+      if !toy.needsClock && !isLeashMoving {
         self.quick?.invalidate()
         self.quick = nil
       }
@@ -358,9 +361,9 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   private func leave() {
     front = nil
-    if toy.isMoving || toy.phase != .home { toy.settle() }
+    if toy.needsClock || toy.phase != .home { toy.settle() }
     leash.settle()
-    for one in [panel, yardPanel, ballPanel, crewPanel, leashPanel] { one?.orderOut(nil) }
+    for one in [panel, yardPanel, ballPanel, crewPanel, leashPanel, auraPanel] { one?.orderOut(nil) }
   }
 
   private func step() {
@@ -379,6 +382,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       hurry()
     }
     (toy.canPlay, toy.canThrow) = (Feature.play.isOpen(), Feature.throwing.isOpen())
+    toy.power.worn = isStill ? .none : Power.kind(of: view.costume.id)
     toy.flight = .own(progress.level, chosen: UserDefaults.standard.object(forKey: "flight") as? Int)
     // In the hand he stays, whatever comes to the front.
     if !toy.isHeld {
@@ -602,7 +606,9 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     view.tick = !isStill && Mood.outside.contains(view.mood) ? tick - moodFrom + (brain.isPosing ? 0 : Scene.built) : beat
     view.beat = toy.beat
     view.isLeft = toy.isWalkingLeft
-    view.extras = toy.game == nil ? extras : nil
+    view.power = toy.power
+    view.look = toy.power.disguise(toy.tick).map { Costume.named($0) }
+    view.extras = toy.game == nil && !toy.power.isBouncing ? extras.under(view.look ?? view.costume) : nil
     view.score = toy.game?.score
     view.flying = toy.flying
     view.hasCookie = toy.isOffering(mood)
@@ -614,6 +620,15 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     panel.setFrameOrigin(
       NSPoint(x: (home.x - (toy.dx + room.width) * zoom).rounded(), y: (home.y + toy.dy * zoom).rounded()))
     if !panel.isVisible { panel.orderFrontRegardless() }
+
+    aura.blocks = toy.power.isBusy ? toy.power.blocks(toy.dx, toy.dy, toy.tick) : []
+    if aura.blocks.isEmpty {
+      auraPanel.orderOut(nil)
+    } else {
+      aura.needsDisplay = true
+      auraPanel.setFrameOrigin(NSPoint(x: (home.x - (toy.dx - Power.corner.x + Power.room.width) * zoom).rounded(), y: (home.y + (toy.dy - Power.corner.y) * zoom).rounded()))
+      if !auraPanel.isVisible { auraPanel.order(.below, relativeTo: panel.windowNumber) }
+    }
 
     yard.things = extras.yard
     yard.stage = extras.pet
@@ -1440,6 +1455,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     case "silvester": return local("New Year", one.title)
     case "pirat": return local("Pirate", one.title)
     case "detektiv": return local("Detective", one.title)
+    case _ where Costume.english[one.id] != nil: return local(Costume.english[one.id]!, one.title)
     case _ where one.shades != nil: return local(one.id.capitalized, one.title)
     default: return one.title
     }

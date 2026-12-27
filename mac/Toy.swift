@@ -77,7 +77,7 @@ struct Toy {
   var flight: Flight? = .chute
   /// What of it is out right now.
   var flying: Flight? {
-    let isLetGo = phase == .fall && target == nil && canThrow && flight == .wings
+    let isLetGo = phase == .fall && target == nil && canThrow && flight == .wings && !power.isBouncing
     return phase == .homing || hasChute || isLetGo ? flight : nil
   }
   private var hasBumped = false, hasSat = false
@@ -99,6 +99,9 @@ struct Toy {
 
   var isHeld: Bool { phase == .held }
   var isGrabbed: Bool { grab != nil || hasCookie }
+  /// What his costume lets him do, and whether that needs the quick clock too.
+  var power = Power()
+  var needsClock: Bool { isMoving || power.isBusy || (power.isRubber && phase == .held) }
   /// Pressed and not moved: held for a while it is meant for his menu.
   var isPressed: Bool { grab?.isMoved == false && !hasCookie }
   mutating func letBe() { grab = nil }
@@ -141,9 +144,11 @@ struct Toy {
     }
     // A question to the person is more important than a cuddle.
     if mood == .wave { return mood }
+    if power.blast != nil { return .idle }
     if beat < Toy.eatTicks { return .eat }
     if tick < angryUntil { return .angry }
     if tick < roundUntil { return .round }
+    if power.isTired(tick) { return .pant }
     return tick < petUntil ? .petted : mood
   }
 
@@ -191,6 +196,7 @@ struct Toy {
       phase = .held
       (hasChute, target) = (false, nil)
       trail = []
+      power.stop()
     }
     dx = min(max(x, limits.right), max(limits.left, limits.right))
     dy = min(max(y, limits.down), max(limits.up, limits.down))
@@ -220,6 +226,7 @@ struct Toy {
       clicks = []
     } else if tick >= angryUntil {
       petUntil = tick + Toy.petTicks
+      power.fire()
     }
   }
 
@@ -244,6 +251,7 @@ struct Toy {
     (hasChute, hasBumped, hasSat, isAway) = (false, false, false, false)
     (walls, own, target) = (nil, nil, nil)
     trail = []
+    power.stop()
   }
 
   private mutating func drop(at now: Double) {
@@ -259,11 +267,13 @@ struct Toy {
       if fast >= Toy.thrown {
         let part = min(1, Toy.fastest / fast)
         (push, speed) = (x * part, -y * part)
+        power.throwOff(tick)
+        if power.isBouncing { (push, speed) = (x / fast * power.speed(tick), -y / fast * power.speed(tick)) }
       }
     }
     trail = []
     // From under his place he leaps up to it.
-    if dy < 0 && !isAway && isAtBox(dx + Toy.width / 2) { speed = min(speed, -(2 * Toy.gravity * (40 - dy)).squareRoot()) }
+    if dy < 0 && !isAway && !power.isBouncing && isAtBox(dx + Toy.width / 2) { speed = min(speed, -(2 * Toy.gravity * (40 - dy)).squareRoot()) }
   }
 
   // MARK: his way home
@@ -395,9 +405,32 @@ struct Toy {
     if dy < 0 && dy < walls.down && speed > 0 { (dy, speed) = (walls.down, 0) }
   }
 
+  /// Made of rubber he keeps his speed off every side, as long as it lasts.
+  private mutating func bounce(_ dt: Double) {
+    guard let walls else { return }
+    let fast = power.speed(tick)
+    speed += Toy.gravity * 0.4 * dt
+    dx += push * dt
+    dy -= speed * dt
+    floor = ground(under: dx + Toy.width / 2)
+    let left = max(walls.left, walls.right), up = max(walls.up, floor)
+    var side: Power.Side?
+    if dx > left && push > 0 { (dx, push, side) = (left, -push, .left) } else if dx < walls.right && push < 0 { (dx, push, side) = (walls.right, -push, .right) }
+    if dy > up && speed < 0 { (dy, speed, side) = (up, -speed, .top) } else if dy < floor && speed > 0 { (dy, speed, side) = (floor, -speed, .bottom) }
+    high = dy
+    guard let side else { return }
+    // Always aslant, so that he comes around everywhere.
+    push = (push < 0 ? -1 : 1) * max(abs(push), fast * 0.4)
+    speed = (speed < 0 ? -1 : 1) * max(abs(speed), fast * 0.5)
+    let part = fast / (push * push + speed * speed).squareRoot()
+    (push, speed) = (push * part, speed * part)
+    power.bump(side)
+  }
+
   /// One step through the air: off the edges of the screen, on a parachute from
   /// high up, and onto the first window top on his way.
   private mutating func fly(_ dt: Double) {
+    if power.isBouncing && target == nil { return bounce(dt) }
     speed += Toy.gravity * dt
     if let to = target {
       dy -= speed * dt
@@ -494,6 +527,12 @@ struct Toy {
 
   /// One step of the quick clock. `room` is the width left of him to play in.
   mutating func move(_ dt: Double, room: Double) {
+    defer {
+      let wasBouncing = power.isBouncing
+      power.move(dt, dx, dy, isLoose: phase == .held || (phase == .fall && wasBouncing))
+      // Spent, he comes down like after any throw.
+      if wasBouncing && !power.isBouncing && phase == .fall { (push, speed) = (push * 0.25, speed * 0.25) }
+    }
     if game != nil { return play(dt, room) }
     if phase == .fall {
       fly(dt)

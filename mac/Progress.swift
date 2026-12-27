@@ -2,8 +2,7 @@ import Foundation
 
 /// The person's own clock or the German one, whichever is there first: by that one it is announced.
 func firstMoment(_ at: (year: Int, month: Int, day: Int, hour: Int), _ zone: TimeZone) -> Date {
-  // All of it comes in winter, when German time is an hour ahead.
-  [zone, TimeZone(secondsFromGMT: 3600)!].compactMap { zone in
+  [zone, TimeZone(identifier: "Europe/Berlin")!].compactMap { zone in
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = zone
     return calendar.date(from: DateComponents(year: at.year, month: at.month, day: at.day, hour: at.hour))

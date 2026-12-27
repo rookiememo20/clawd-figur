@@ -26,6 +26,8 @@ final class FigureView: NSView {
   /// The battery, and how many pixels over the ground he holds it.
   var battery: (used: Int, limit: String, over: Int)?
   var flying: Flight?
+  /// What he looks like for a while instead, and what his costume lets him do.
+  var look: Costume?, power = Power()
   /// One of his pixels in points.
   var pixel: CGFloat = 4
   override var isFlipped: Bool { true }
@@ -60,7 +62,7 @@ final class FigureView: NSView {
     if flying == .jet { paint(Scene.jetpack(him, tick), pixel, at: origin) }
     if flying == .wings { paint(Scene.wings(him, tick), pixel, at: origin) }
     // Costumes are drawn on a grid twice as fine as the scene.
-    paint(costume.dress(him, tick), pixel / 2, at: origin)
+    paint(power.squash((look ?? costume).dress(power.bare(him), tick)), pixel / 2, at: origin)
     // As he dances he wears them anyway; they would hide his arms held up.
     if extras?.hasMusic == true && ![.dance, .wave, .cheer].contains(mood) { paint(Scene.headphones(him), pixel, at: origin) }
     if let extras { paint(Scene.adorn(mood, tick, extras), pixel, at: origin) }

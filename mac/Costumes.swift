@@ -14,7 +14,7 @@ struct Costume {
   var core: [[String]] = []
 
   static let original = Costume(id: "original", title: "Original")
-  static let dressed = [original, mathe, mechanik, gogh, code, boxer, weihnachten, silvester, pirat, astronaut, detektiv]
+  static let dressed = [original, mathe, mechanik, gogh, code, boxer, weihnachten, silvester, pirat, astronaut, detektiv] + extra
   static let all = dressed + paints
 
   /// Only his own colour changes. A glint runs over the two he earns.
@@ -28,6 +28,9 @@ struct Costume {
   private static let opens: [String: (year: Int, month: Int, day: Int, hour: Int)] = [
     "boxer": (2026, 12, 22, 17), "weihnachten": (2026, 12, 24, 9), "pirat": (2026, 12, 30, 17),
     "silvester": (2027, 1, 1, 0), "astronaut": (2027, 1, 5, 17), "detektiv": (2027, 1, 9, 17),
+    "amor": (2027, 2, 14, 17), "flummi": (2027, 2, 15, 17), "turboflummi": (2027, 2, 15, 17), "komet": (2027, 2, 16, 17), "raeuber": (2027, 2, 17, 17),
+    "schatten": (2027, 2, 26, 17), "schleife": (2027, 3, 5, 17), "nachteule": (2027, 3, 12, 17), "gecko": (2027, 3, 19, 17),
+    "hase": (2027, 3, 26, 17), "einauge": (2027, 4, 2, 17),
   ]
   func opening(_ zone: TimeZone = .current) -> Date? {
     guard let at = Costume.opens[id] else { return shades == nil ? nil : Feature.play.opening(zone) }
@@ -37,7 +40,7 @@ struct Costume {
   /// Its name stays a surprise until then.
   var riddle: String {
     guard let at = Costume.opens[id] else { return title }
-    return local("??? (from \(at.month == 12 ? "Dec" : "Jan") \(at.day))", "??? (ab \(at.day).\(at.month).)")
+    return local("??? (from \([12: "Dec", 1: "Jan", 2: "Feb", 3: "Mar"][at.month] ?? "Apr") \(at.day))", "??? (ab \(at.day).\(at.month).)")
   }
   /// In the order they come.
   static var inTurn: [Costume] {

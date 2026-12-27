@@ -211,6 +211,8 @@ func selfTest() {
     for (id, day) in [
       ("boxer", "2026-12-22T17:00:00"), ("weihnachten", "2026-12-24T09:00:00"), ("pirat", "2026-12-30T17:00:00"),
       ("silvester", "2027-01-01T00:00:00"), ("astronaut", "2027-01-05T17:00:00"), ("detektiv", "2027-01-09T17:00:00"),
+      ("amor", "2027-02-14T17:00:00"), ("flummi", "2027-02-15T17:00:00"), ("turboflummi", "2027-02-15T17:00:00"), ("komet", "2027-02-16T17:00:00"), ("raeuber", "2027-02-17T17:00:00"),
+      ("schatten", "2027-02-26T17:00:00"), ("schleife", "2027-03-05T17:00:00"), ("nachteule", "2027-03-12T17:00:00"), ("gecko", "2027-03-19T17:00:00"), ("hase", "2027-03-26T17:00:00"), ("einauge", "2027-04-02T17:00:00"),
     ] {
       let one = Costume.named(id), at = there.date(from: day)!
       check("\(id) erst ab seinem Tag, \(zone.identifier)", one.id == id && !one.isOpen(at: at - 1, zone) && one.isOpen(at: at, zone), true)
@@ -218,9 +220,10 @@ func selfTest() {
   }
   let early = Date(timeIntervalSince1970: 0)
   check("die anderen sind immer da", Costume.all.filter { $0.isOpen(at: early) }.count == 5, true)
-  check("alle in der Reihe", Costume.inTurn.map(\.id).suffix(6).joined(separator: " ") == "boxer weihnachten pirat silvester astronaut detektiv" && Costume.inTurn.count == 11, true)
+  check("alle in der Reihe", Costume.inTurn.map(\.id).suffix(17).joined(separator: " ") == "boxer weihnachten pirat silvester astronaut detektiv amor flummi turboflummi komet raeuber schatten schleife nachteule gecko hase einauge" && Costume.inTurn.count == 22, true)
   check("kein Name vor dem Tag", Costume.dressed.filter { $0.opening() != nil }.allSatisfy { $0.riddle.hasPrefix("???") }, true)
   failed += toyTest()
   failed += usefulTest()
+  failed += powerTest()
   print(failed == 0 ? "ALLES OK" : "\(failed) FEHLER")
 }
