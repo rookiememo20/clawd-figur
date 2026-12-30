@@ -69,6 +69,12 @@ func powerTest() -> Int {
     check("prallt nicht, \(worn)", !one.power.isBouncing && one.power.arms == nil)
   }
   check("alle neuen Kostüme da", Costume.extra.count >= 4 && Costume.extra.allSatisfy { Costume.named($0.id).id == $0.id && Costume.english[$0.id] != nil })
-  check("Kostüme in jeder Pose gezeichnet", Costume.extra.allSatisfy { one in Mood.allCases.allSatisfy { mood in (0..<40).allSatisfy { !one.dress(Scene.blocks(mood, $0), $0).isEmpty } } })
+  check("Kostüme in jeder Pose gezeichnet", Costume.extra.allSatisfy { one in Mood.allCases.allSatisfy { mood in (0..<40).allSatisfy { !one.dress(Scene.blocks(mood, $0), $0, mood).isEmpty } } })
+  let laptop = 0x5d6a84
+  check("Sachen je Pose: im Bild, Laptop nur wo er hingehört", Costume.extra.allSatisfy { one in one.props.allSatisfy { mood, prop in (0..<8).allSatisfy {
+    let all = one.dress(Scene.blocks(mood, $0), $0, mood), bare = one.dress(Scene.blocks(mood, $0), $0)
+    return all.count != bare.count && all.allSatisfy { $0.x >= 0 && $0.x + $0.w <= 56 && $0.y >= 0 && $0.y + $0.h <= 44 }
+      && (mood != .work || bare.contains { $0.color == laptop } && all.contains { $0.color == laptop } != prop.isInstead)
+  } } })
   return failed
 }

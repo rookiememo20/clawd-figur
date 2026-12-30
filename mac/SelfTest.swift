@@ -213,6 +213,10 @@ func selfTest() {
       ("silvester", "2027-01-01T00:00:00"), ("astronaut", "2027-01-05T17:00:00"), ("detektiv", "2027-01-09T17:00:00"),
       ("amor", "2027-02-14T17:00:00"), ("flummi", "2027-02-15T17:00:00"), ("turboflummi", "2027-02-15T17:00:00"), ("komet", "2027-02-16T17:00:00"), ("raeuber", "2027-02-17T17:00:00"),
       ("schatten", "2027-02-26T17:00:00"), ("schleife", "2027-03-05T17:00:00"), ("nachteule", "2027-03-12T17:00:00"), ("gecko", "2027-03-19T17:00:00"), ("hase", "2027-03-26T17:00:00"), ("einauge", "2027-04-02T17:00:00"),
+      ("koch", "2027-04-09T17:00:00"), ("gaertner", "2027-04-16T17:00:00"), ("drache", "2027-04-23T17:00:00"), ("ritter", "2027-04-30T17:00:00"),
+      ("biene", "2027-05-07T17:00:00"), ("roboter", "2027-05-14T17:00:00"), ("zauberer", "2027-05-21T17:00:00"), ("feuerwehr", "2027-05-28T17:00:00"),
+      ("kaktus", "2027-06-04T17:00:00"), ("alien", "2027-06-11T17:00:00"), ("taucher", "2027-06-18T17:00:00"), ("eis", "2027-06-25T17:00:00"),
+      ("hai", "2027-07-02T17:00:00"), ("kuerbis", "2027-10-15T17:00:00"), ("geist", "2027-10-22T17:00:00"), ("pinguin", "2027-12-03T17:00:00"),
     ] {
       let one = Costume.named(id), at = there.date(from: day)!
       check("\(id) erst ab seinem Tag, \(zone.identifier)", one.id == id && !one.isOpen(at: at - 1, zone) && one.isOpen(at: at, zone), true)
@@ -220,7 +224,7 @@ func selfTest() {
   }
   let early = Date(timeIntervalSince1970: 0)
   check("die anderen sind immer da", Costume.all.filter { $0.isOpen(at: early) }.count == 5, true)
-  check("alle in der Reihe", Costume.inTurn.map(\.id).suffix(17).joined(separator: " ") == "boxer weihnachten pirat silvester astronaut detektiv amor flummi turboflummi komet raeuber schatten schleife nachteule gecko hase einauge" && Costume.inTurn.count == 22, true)
+  check("alle in der Reihe", Costume.inTurn.map(\.id).suffix(33).joined(separator: " ") == "boxer weihnachten pirat silvester astronaut detektiv amor flummi turboflummi komet raeuber schatten schleife nachteule gecko hase einauge koch gaertner drache ritter biene roboter zauberer feuerwehr kaktus alien taucher eis hai kuerbis geist pinguin" && Costume.inTurn.count == 38, true)
   check("kein Name vor dem Tag", Costume.dressed.filter { $0.opening() != nil }.allSatisfy { $0.riddle.hasPrefix("???") }, true)
   failed += toyTest()
   failed += usefulTest()

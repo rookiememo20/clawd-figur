@@ -62,7 +62,7 @@ final class FigureView: NSView {
     if flying == .jet { paint(Scene.jetpack(him, tick), pixel, at: origin) }
     if flying == .wings { paint(Scene.wings(him, tick), pixel, at: origin) }
     // Costumes are drawn on a grid twice as fine as the scene.
-    paint(power.squash((look ?? costume).dress(power.bare(him), tick)), pixel / 2, at: origin)
+    paint(power.squash((look ?? costume).dress(power.bare(him), tick, mood)), pixel / 2, at: origin)
     // As he dances he wears them anyway; they would hide his arms held up.
     if extras?.hasMusic == true && ![.dance, .wave, .cheer].contains(mood) { paint(Scene.headphones(him), pixel, at: origin) }
     if let extras { paint(Scene.adorn(mood, tick, extras), pixel, at: origin) }
@@ -134,7 +134,7 @@ final class CrewView: NSView {
       // Each taps in his own time, and grows from the ground up.
       let beat = isStill ? 0 : tick + slot * 3
       let middle = bounds.width - CGFloat(slot) * CrewView.step - 28
-      paint(costume.dress(Scene.blocks(one.mood, beat), beat), size, at: NSPoint(x: middle - 28 * size, y: bounds.height - 44 * size))
+      paint(costume.dress(Scene.blocks(one.mood, beat), beat, one.mood), size, at: NSPoint(x: middle - 28 * size, y: bounds.height - 44 * size))
     }
     guard crew.extra > 0 else { return }
     let words = NSAttributedString(

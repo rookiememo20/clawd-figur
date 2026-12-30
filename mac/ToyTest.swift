@@ -569,7 +569,8 @@ func toyTest() -> Int {
   check("in jedem Kostüm ganz im Fenster, vorher ganz weg", Costume.all.allSatisfy { one in
     (0..<4).allSatisfy { tick in
       let him = one.dress(Scene.blocks(.peek, tick), tick)
-      return Peek.lean(him, 1).allSatisfy { $0.x >= -86 && abs($0.y) <= 44 } && Peek.lean(him, 0).isEmpty
+      // Above him his window has room for what he says.
+      return Peek.lean(him, 1).allSatisfy { $0.x >= -86 && $0.y <= Peek.half && $0.y >= Peek.half - Int(PeekView.size.height) } && Peek.lean(him, 0).isEmpty
     }
   })
   peek.call(at: 40)

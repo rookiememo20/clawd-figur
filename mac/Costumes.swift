@@ -12,6 +12,9 @@ struct Costume {
   var tips = "", coreY = 0, lensY = 0
   var body: [String] = [], lens: [String] = [], leg: [String] = [], hand: [String] = []
   var core: [[String]] = []
+  /// What he has with him in a mood, counted from the corner of his body, some of it instead of his laptop.
+  struct Prop { var isInstead = false; let x: Int, y: Int; var hand: [String]?; let rows: [String] }
+  var props: [Mood: Prop] = [:]
 
   static let original = Costume(id: "original", title: "Original")
   static let dressed = [original, mathe, mechanik, gogh, code, boxer, weihnachten, silvester, pirat, astronaut, detektiv] + extra
@@ -31,6 +34,10 @@ struct Costume {
     "amor": (2027, 2, 14, 17), "flummi": (2027, 2, 15, 17), "turboflummi": (2027, 2, 15, 17), "komet": (2027, 2, 16, 17), "raeuber": (2027, 2, 17, 17),
     "schatten": (2027, 2, 26, 17), "schleife": (2027, 3, 5, 17), "nachteule": (2027, 3, 12, 17), "gecko": (2027, 3, 19, 17),
     "hase": (2027, 3, 26, 17), "einauge": (2027, 4, 2, 17),
+    "koch": (2027, 4, 9, 17), "gaertner": (2027, 4, 16, 17), "drache": (2027, 4, 23, 17), "ritter": (2027, 4, 30, 17),
+    "biene": (2027, 5, 7, 17), "roboter": (2027, 5, 14, 17), "zauberer": (2027, 5, 21, 17), "feuerwehr": (2027, 5, 28, 17),
+    "kaktus": (2027, 6, 4, 17), "alien": (2027, 6, 11, 17), "taucher": (2027, 6, 18, 17), "eis": (2027, 6, 25, 17),
+    "hai": (2027, 7, 2, 17), "kuerbis": (2027, 10, 15, 17), "geist": (2027, 10, 22, 17), "pinguin": (2027, 12, 3, 17),
   ]
   func opening(_ zone: TimeZone = .current) -> Date? {
     guard let at = Costume.opens[id] else { return shades == nil ? nil : Feature.play.opening(zone) }
@@ -40,7 +47,7 @@ struct Costume {
   /// Its name stays a surprise until then.
   var riddle: String {
     guard let at = Costume.opens[id] else { return title }
-    return local("??? (from \([12: "Dec", 1: "Jan", 2: "Feb", 3: "Mar"][at.month] ?? "Apr") \(at.day))", "??? (ab \(at.day).\(at.month).)")
+    return local("??? (from \(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][at.month - 1]) \(at.day))", "??? (ab \(at.day).\(at.month).)")
   }
   /// In the order they come.
   static var inTurn: [Costume] {
@@ -845,8 +852,9 @@ struct Costume {
   }
 
   /// The scene's rectangles dressed, on a grid twice as fine.
-  func dress(_ scene: [Block], _ tick: Int) -> [Block] {
-    let all = scene.map { Block(x: $0.x * 2, y: $0.y * 2, w: $0.w * 2, h: $0.h * 2, color: $0.color) }
+  func dress(_ scene: [Block], _ tick: Int, _ mood: Mood? = nil) -> [Block] {
+    let prop = mood.flatMap { props[$0] }
+    let all = scene.filter { prop?.isInstead != true || $0.color == Scene.skin || $0.color == Scene.dark }.map { Block(x: $0.x * 2, y: $0.y * 2, w: $0.w * 2, h: $0.h * 2, color: $0.color) }
     let him = all.firstIndex { $0.color == Scene.skin && $0.w >= 30 }
     if let shades { return Costume.paint(all, him, shades, tick) }
     guard !self.body.isEmpty, let main = him else { return all }
@@ -926,7 +934,7 @@ struct Costume {
         let isLeft = one.x + one.w / 2 < body.x + body.w / 2
         let isRaised = one.h >= 10 && one.y <= body.y
         let reach = isRaised ? 4 : 7
-        let hand = isRaised ? Costume.raised(self.hand) : self.hand
+        let hand = isRaised ? Costume.raised(self.hand) : prop?.hand ?? self.hand
         put(
           isLeft ? hand : Costume.mirror(hand),
           isLeft ? body.x - reach : body.x + body.w + reach - 8,
@@ -936,6 +944,11 @@ struct Costume {
       } else {
         to.append(one)
       }
+    }
+    if let prop {
+      // It moves with him; nothing of it goes over the top or under the ground.
+      let top = max(0, body.y + prop.y)
+      put(Array(prop.rows.dropFirst(top - body.y - prop.y).prefix(44 - top)), body.x + prop.x, top)
     }
     return to
   }
