@@ -1,5 +1,5 @@
 {
-  "windows": { "version": "0.21.0", "sha256": "640636aff699cad73150c128dcaa8694070441b8037b9fdd22d701c59273b03d" },
-  "mac": { "version": "0.21.0", "sha256": "3d28bd765ecf30e351a82a965681d4a4e83acb592d096778ed828fa5d6b4e923" },
-  "chrome": { "version": "0.16.0" }
+  "windows": { "version": "0.22.0", "sha256": "ae8414c5557eac8f3ee38a33a1dbdf3c581817eb9b2412dd35e85685373ef945" },
+  "mac": { "version": "0.22.0", "sha256": "c31465dcd56d2e9f8c5c5c35301090088e2409249ab4eb06b5c501d7ce49ffc3" },
+  "chrome": { "version": "0.17.0" }
 }
