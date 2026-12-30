@@ -116,7 +116,7 @@
   const draw = now => {
     const at = stillness.matches ? 0 : tick
     pen.clearRect(0, 0, canvas.width, canvas.height)
-    for (const { x, y, w, h, color } of dress(isOpen(costume) ? costume : 'original', scene(now, at), at)) {
+    for (const { x, y, w, h, color } of dress(isOpen(costume) ? costume : 'original', scene(now, at), at, now)) {
       pen.fillStyle = color
       pen.fillRect(x, y, w, h)
     }

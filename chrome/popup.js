@@ -1,7 +1,7 @@
 // German in a German browser, English everywhere else.
 const isGerman = chrome.i18n.getUILanguage().startsWith('de')
 const local = (english, german) => (isGerman ? german : english)
-const TITLES = { mathe: 'Math', mechanik: 'Mechanic', weihnachten: 'Santa', silvester: 'New Year', pirat: 'Pirate', detektiv: 'Detective', flummi: 'Bouncy', turboflummi: 'Turbo Bouncy', komet: 'Comet', raeuber: 'Robber', amor: 'Cupid', hase: 'Easter Bunny', schatten: 'Shadow', schleife: 'Sugar Bow', nachteule: 'Night Owl', gecko: 'Gecko', einauge: 'One-Eye' }
+const TITLES = { mathe: 'Math', mechanik: 'Mechanic', weihnachten: 'Santa', silvester: 'New Year', pirat: 'Pirate', detektiv: 'Detective', flummi: 'Bouncy', turboflummi: 'Turbo Bouncy', komet: 'Comet', raeuber: 'Robber', amor: 'Cupid', hase: 'Easter Bunny', schatten: 'Shadow', schleife: 'Sugar Bow', nachteule: 'Night Owl', gecko: 'Gecko', einauge: 'One-Eye', koch: 'Chef', gaertner: 'Gardener', drache: 'Dragon', ritter: 'Knight', biene: 'Bee', roboter: 'Robot', zauberer: 'Wizard', feuerwehr: 'Firefighter', kaktus: 'Cactus', taucher: 'Diver', eis: 'Ice Cream', hai: 'Shark', kuerbis: 'Pumpkin', geist: 'Ghost', pinguin: 'Penguin' }
 
 if (isGerman) {
   document.documentElement.lang = 'de'
@@ -20,8 +20,7 @@ for (const [name, { title }] of inTurn) {
   const row = new Option(local(TITLES[name] ?? title, title), name)
   if (!isOpen(name)) {
     const at = opening(name)
-    const month = { 11: 'Dec', 0: 'Jan', 1: 'Feb', 2: 'Mar' }[at.getMonth()] ?? 'Apr'
-    row.text = local(`??? (from ${month} ${at.getDate()})`, `??? (ab ${at.getDate()}.${at.getMonth() + 1}.)`)
+    row.text = local(`??? (from ${at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`, `??? (ab ${at.getDate()}.${at.getMonth() + 1}.)`)
     row.disabled = true
   }
   costume.add(row)
