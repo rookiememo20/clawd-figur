@@ -16,6 +16,9 @@ public sealed class Costume
     public int CoreY, LensY;
     public string[] Body, Lens, Leg, Hand;
     public string[][] Core;
+    /// <summary>What he has with him in a mood, counted from the corner of his body, some of it instead of his laptop.</summary>
+    public sealed class Prop { public bool IsInstead; public int X, Y; public string[] Hand, Rows; }
+    public Dictionary<Mood, Prop> Props;
 
     /// <summary>Only his own colour changes. A glint runs over the two he earns.</summary>
     public sealed class Shades { public int Base, Light, Dark; public int? Glint; }
@@ -922,6 +925,22 @@ public sealed class Costume
         { "gecko", new DateTime(2027, 3, 19, 17, 0, 0) },
         { "hase", new DateTime(2027, 3, 26, 17, 0, 0) },
         { "einauge", new DateTime(2027, 4, 2, 17, 0, 0) },
+        { "koch", new DateTime(2027, 4, 9, 17, 0, 0) },
+        { "gaertner", new DateTime(2027, 4, 16, 17, 0, 0) },
+        { "drache", new DateTime(2027, 4, 23, 17, 0, 0) },
+        { "ritter", new DateTime(2027, 4, 30, 17, 0, 0) },
+        { "biene", new DateTime(2027, 5, 7, 17, 0, 0) },
+        { "roboter", new DateTime(2027, 5, 14, 17, 0, 0) },
+        { "zauberer", new DateTime(2027, 5, 21, 17, 0, 0) },
+        { "feuerwehr", new DateTime(2027, 5, 28, 17, 0, 0) },
+        { "kaktus", new DateTime(2027, 6, 4, 17, 0, 0) },
+        { "alien", new DateTime(2027, 6, 11, 17, 0, 0) },
+        { "taucher", new DateTime(2027, 6, 18, 17, 0, 0) },
+        { "eis", new DateTime(2027, 6, 25, 17, 0, 0) },
+        { "hai", new DateTime(2027, 7, 2, 17, 0, 0) },
+        { "kuerbis", new DateTime(2027, 10, 15, 17, 0, 0) },
+        { "geist", new DateTime(2027, 10, 22, 17, 0, 0) },
+        { "pinguin", new DateTime(2027, 12, 3, 17, 0, 0) },
     };
 
     /// <summary>The local time it comes, or the beginning of time for one that was always there.</summary>
@@ -997,9 +1016,11 @@ public sealed class Costume
     }
 
     /// <summary>The scene's rectangles dressed, on a grid twice as fine.</summary>
-    public List<Block> Dress(IEnumerable<Block> scene, int tick)
+    public List<Block> Dress(IEnumerable<Block> scene, int tick, Mood? mood = null)
     {
-        var all = scene.Select(one => new Block(one.X * 2, one.Y * 2, one.W * 2, one.H * 2, one.Color)).ToList();
+        Prop prop = null;
+        if (Props != null && mood != null) Props.TryGetValue(mood.Value, out prop);
+        var all = scene.Where(one => prop == null || !prop.IsInstead || one.Color == Scene.Skin || one.Color == Scene.Dark).Select(one => new Block(one.X * 2, one.Y * 2, one.W * 2, one.H * 2, one.Color)).ToList();
         var main = all.FindIndex(one => one.Color == Scene.Skin && one.W >= 30);
         if (Paint != null) return Coat(all, main, Paint, tick);
         if (Body == null || main < 0) return all;
@@ -1045,12 +1066,18 @@ public sealed class Costume
                 var isLeft = one.X + one.W / 2 < body.X + body.W / 2;
                 var isRaised = one.H >= 10 && one.Y <= body.Y;
                 var reach = isRaised ? 4 : 7;
-                var hand = isRaised ? Raised(Hand) : Hand;
+                var hand = isRaised ? Raised(Hand) : prop != null && prop.Hand != null ? prop.Hand : Hand;
                 Put(to, isLeft ? hand : Mirror(hand), isLeft ? body.X - reach : body.X + body.W + reach - 8,
                     isRaised ? one.Y - 2 : one.Y + one.H / 2 - 4);
             }
             else if (isEye(one)) Fill(to, one.X, one.Y, one.W, one.H, Eye);
             else to.Add(one);
+        }
+        if (prop != null)
+        {
+            // It moves with him; nothing of it goes over the top or under the ground.
+            var top = Math.Max(0, body.Y + prop.Y);
+            Put(to, prop.Rows.Skip(top - body.Y - prop.Y).Take(44 - top).ToArray(), body.X + prop.X, top);
         }
         return to;
     }

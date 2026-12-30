@@ -854,7 +854,7 @@ sealed class Figure : Pane
         if (toy.Flying == Flight.Wings) PaintBig(to, Scene.Wings(him, beat), left, top, Dot);
         var disguise = toy.Power.Disguise(toy.Tick);
         var look = disguise == null ? costume : Costume.Named(disguise);
-        PaintFine(to, toy.Power.Squash(look.Dress(toy.Power.Bare(him), beat)), left, top, Dot);
+        PaintFine(to, toy.Power.Squash(look.Dress(toy.Power.Bare(him), beat, pose)), left, top, Dot);
         if (!isPlaying && !toy.Power.IsBouncing)
         {
             // As he dances he wears them anyway; they would hide his arms held up.
@@ -888,7 +888,7 @@ sealed class Figure : Pane
             if (size <= 0) continue;
             // Each taps in his own time, and grows from the ground up.
             int beat = isStill ? 0 : tick + one.Key * 3, middle = (CrewWide - one.Key * 12 - 7) * Dot, ground = 14 * Dot;
-            foreach (var it in costume.Dress(Scene.Blocks(one.Value.Mood, beat), beat))
+            foreach (var it in costume.Dress(Scene.Blocks(one.Value.Mood, beat), beat, one.Value.Mood))
             {
                 int left = middle + (int)Math.Floor((it.X - 28) * size), top = ground + (int)Math.Floor((it.Y - 44) * size);
                 int right = middle + (int)Math.Floor((it.X + it.W - 28) * size), bottom = ground + (int)Math.Floor((it.Y + it.H - 44) * size);
@@ -929,7 +929,7 @@ sealed class Figure : Pane
         int left = (side - Scene.Width * dot) / 2, top = ground - Scene.Height * dot, beat = BeatOf(mood);
         PaintBig(to, Scene.Weather(mood, beat, extras.Season), left, top, dot);
         var him = Scene.Blocks(mood, beat);
-        PaintFine(to, costume.Dress(him, beat), left, top, dot);
+        PaintFine(to, costume.Dress(him, beat, mood), left, top, dot);
         if (extras.HasMusic && mood != Mood.Dance && mood != Mood.Wave && mood != Mood.Cheer) PaintBig(to, Scene.Headphones(him), left, top, dot);
         PaintBig(to, Scene.Adorn(mood, beat, extras), left, top, dot);
         using (var font = new Font(SystemFonts.MessageBoxFont.FontFamily, 46, FontStyle.Regular, GraphicsUnit.Pixel))
@@ -1980,7 +1980,7 @@ sealed class Figure : Pane
     static string RiddleOf(Costume one)
     {
         var at = one.Opening;
-        return Local.Of("??? (from " + (at.Month == 12 ? "Dec " : at.Month == 1 ? "Jan " : at.Month == 2 ? "Feb " : at.Month == 3 ? "Mar " : "Apr ") + at.Day + ")", "??? (ab " + at.Day + "." + at.Month + ".)");
+        return Local.Of("??? (from " + at.ToString("MMM d", CultureInfo.InvariantCulture) + ")", "??? (ab " + at.Day + "." + at.Month + ".)");
     }
 
     static string Short(string text, int most) { return text.Length <= most ? text : text.Substring(0, most) + "…"; }

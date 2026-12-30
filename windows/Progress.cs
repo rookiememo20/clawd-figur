@@ -45,8 +45,8 @@ public sealed class Feature
     /// </summary>
     public static bool HasCome(DateTime at, DateTime now, TimeSpan? offset = null)
     {
-        // shortcut: summer time is April to September, look again for a day in late March or October.
-        return now >= at || now >= at.AddHours(at.Month > 3 && at.Month < 10 ? -2 : -1) + (offset ?? TimeZoneInfo.Local.GetUtcOffset(now));
+        // shortcut: summer time is April to October, look again for a day in late March or on October 31.
+        return now >= at || now >= at.AddHours(at.Month > 3 && at.Month < 11 ? -2 : -1) + (offset ?? TimeZoneInfo.Local.GetUtcOffset(now));
     }
     public bool IsOpenAt(DateTime now) { return HasCome(at, now); }
 
