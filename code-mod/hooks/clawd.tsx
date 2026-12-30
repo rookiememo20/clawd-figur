@@ -557,7 +557,7 @@ const Clawd: ClientModule<
         ? []
         : weather(pose, tick, extras.season),
     ),
-    ...dress(costume, him, tick),
+    ...dress(costume, him, tick, pose),
     ...(hasPhones ? finer(headphones(him)) : []),
     ...finer(over),
   ]

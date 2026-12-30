@@ -20,10 +20,26 @@ const OPENS: Partial<Record<CostumeName, readonly [number, number, number, numbe
   gecko: [2027, 2, 19, 17],
   hase: [2027, 2, 26, 17],
   einauge: [2027, 3, 2, 17],
+  koch: [2027, 3, 9, 17],
+  gaertner: [2027, 3, 16, 17],
+  drache: [2027, 3, 23, 17],
+  ritter: [2027, 3, 30, 17],
+  biene: [2027, 4, 7, 17],
+  roboter: [2027, 4, 14, 17],
+  zauberer: [2027, 4, 21, 17],
+  feuerwehr: [2027, 4, 28, 17],
+  kaktus: [2027, 5, 4, 17],
+  alien: [2027, 5, 11, 17],
+  taucher: [2027, 5, 18, 17],
+  eis: [2027, 5, 25, 17],
+  hai: [2027, 6, 2, 17],
+  kuerbis: [2027, 9, 15, 17],
+  geist: [2027, 9, 22, 17],
+  pinguin: [2027, 11, 3, 17],
 }
-// shortcut: summer time is April to September, look again for a day in late March or October.
+// shortcut: summer time is April to October, look again for a day in late March or on October 31.
 const first = ([year, month, day, hour]: readonly [number, number, number, number]): number =>
-  Math.min(new Date(year, month, day, hour).getTime(), Date.UTC(year, month, day, hour - (month > 2 && month < 9 ? 2 : 1)))
+  Math.min(new Date(year, month, day, hour).getTime(), Date.UTC(year, month, day, hour - (month > 2 && month < 10 ? 2 : 1)))
 // What he learns one after another, in the same way.
 const LEARNS = {
   // Stroking, cookies, the ball, studying, levels and colours.

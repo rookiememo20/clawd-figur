@@ -7,7 +7,9 @@ import { previewOf, questionOf } from './preview'
 import { changedBy, madeBy, withFiles } from './files'
 import { costOf, recapOf, turnAt } from './recap'
 import { riskOf, riskText } from './risk'
-import { adorn } from './scene'
+import { adorn, scene } from './scene'
+import { dress } from './costumes'
+import Mini from './mini'
 import { batteryOf, freshAt, levelAt, usageText, windowOf, limitsOf } from './usage'
 import { expect, mock, test } from 'claude-code/testing'
 
@@ -53,6 +55,8 @@ const limit = (percentUsed: number, resetsAt?: string) => ({
 
 // After the last costume has come, unless a test is about the days before.
 const LATER = new Date(2027, 3, 3, 12).getTime()
+// The last costume is there.
+const AT_LAST = new Date(2027, 11, 4, 12).getTime()
 
 const said = (pids: number[], device = 'BuiltInSpeakerDevice') =>
   `Assertion status system-wide:\n   pid 28925(Claude): [0x0001] 00:00:20 NoIdleSleepAssertion named: "Electron"  \n${pids
@@ -697,7 +701,7 @@ test('he works without a store', async ($, on) => {
 })
 
 test('a costume no longer known is left off', async ($, on) => {
-  const { costume } = await start($, on, [], { costume: 'zauberer' })
+  const { costume } = await start($, on, [], { costume: 'nobody' })
   expect(await costume()).toBe('original')
 })
 
@@ -1773,6 +1777,22 @@ test('each costume comes at its own hour, by the clock of the place', () => {
     ['gecko', new Date(2027, 2, 19, 17), 'Mar 19'],
     ['hase', new Date(2027, 2, 26, 17), 'Mar 26'],
     ['einauge', new Date(2027, 3, 2, 17), 'Apr 2'],
+    ['koch', new Date(2027, 3, 9, 17), 'Apr 9'],
+    ['gaertner', new Date(2027, 3, 16, 17), 'Apr 16'],
+    ['drache', new Date(2027, 3, 23, 17), 'Apr 23'],
+    ['ritter', new Date(2027, 3, 30, 17), 'Apr 30'],
+    ['biene', new Date(2027, 4, 7, 17), 'May 7'],
+    ['roboter', new Date(2027, 4, 14, 17), 'May 14'],
+    ['zauberer', new Date(2027, 4, 21, 17), 'May 21'],
+    ['feuerwehr', new Date(2027, 4, 28, 17), 'May 28'],
+    ['kaktus', new Date(2027, 5, 4, 17), 'Jun 4'],
+    ['alien', new Date(2027, 5, 11, 17), 'Jun 11'],
+    ['taucher', new Date(2027, 5, 18, 17), 'Jun 18'],
+    ['eis', new Date(2027, 5, 25, 17), 'Jun 25'],
+    ['hai', new Date(2027, 6, 2, 17), 'Jul 2'],
+    ['kuerbis', new Date(2027, 9, 15, 17), 'Oct 15'],
+    ['geist', new Date(2027, 9, 22, 17), 'Oct 22'],
+    ['pinguin', new Date(2027, 11, 3, 17), 'Dec 3'],
   ] as const
   days.forEach(([name, at, day]) => {
     expect(isOpen(name, at.getTime() - 1)).toBe(false)
@@ -1780,7 +1800,7 @@ test('each costume comes at its own hour, by the clock of the place', () => {
     expect(dayOpened(name)).toBe(day)
     expect(daysAhead(at.getTime() - 1)).toEqual([...new Set(days.filter(one => one[1] >= at).map(one => one[2]))])
   })
-  expect(daysAhead(LATER)).toEqual([])
+  expect(daysAhead(AT_LAST)).toEqual([])
   for (const name of ['original', 'mathe', 'mechanik', 'gogh', 'code'] as const) {
     expect(isOpen(name, 0)).toBe(true)
   }
@@ -1799,6 +1819,10 @@ test('west of Germany it comes by the German clock, east of it by the own', () =
   const spring = Math.min(Date.UTC(2027, 3, 2, 15), new Date(2027, 3, 2, 17).getTime())
   expect(isOpen('einauge', spring - 1)).toBe(false)
   expect(isOpen('einauge', spring)).toBe(true)
+  // And still in October.
+  const autumn = Math.min(Date.UTC(2027, 9, 15, 15), new Date(2027, 9, 15, 17).getTime())
+  expect(isOpen('kuerbis', autumn - 1)).toBe(false)
+  expect(isOpen('kuerbis', autumn)).toBe(true)
 })
 
 test('a costume ahead stays shut and unnamed, and opens while he runs', async ($, on) => {
@@ -1808,8 +1832,8 @@ test('a costume ahead stays shut and unnamed, and opens while he runs', async ($
   expect(await costume()).toBe('original')
   expect(kept.has('costume')).toBe(false)
   const before = await $.command.run({ ...command, args: 'help' })
-  expect(before.text).not.toMatch(/boxer|santa|pirate|new year|astronaut|detective|cupid|bouncy|comet|robber|shadow|sugar|owl|gecko|bunny|one-eye/)
-  expect(before.text).toMatch(/Dec 22, Dec 24, Dec 30, Jan 1, Jan 5, Jan 9, Feb 14, Feb 15, Feb 16, Feb 17, Feb 26, Mar 5, Mar 12, Mar 19, Mar 26, Apr 2/)
+  expect(before.text).not.toMatch(/boxer|santa|pirate|new year|astronaut|detective|cupid|bouncy|comet|robber|shadow|sugar|owl|gecko|bunny|one-eye|chef|gardener|dragon|knight|bee|robot|wizard|firefighter|cactus|alien|diver|ice cream|shark|pumpkin|ghost|penguin/)
+  expect(before.text).toMatch(/Dec 22, Dec 24, Dec 30, Jan 1, Jan 5, Jan 9, Feb 14, Feb 15, Feb 16, Feb 17, Feb 26, Mar 5, Mar 12, Mar 19, Mar 26, Apr 2, Apr 9, Apr 16, Apr 23, Apr 30, May 7, May 14, May 21, May 28, Jun 4, Jun 11, Jun 18, Jun 25, Jul 2, Oct 15, Oct 22, Dec 3/)
   await clock.advance(60_000)
   await $.command.run({ ...command, args: 'boxer' })
   expect(await costume()).toBe('boxer')
@@ -1828,9 +1852,33 @@ test('a costume kept from before its day waits for it', async ($, on) => {
 })
 
 test('with all of them there the help says nothing of days', async ($, on) => {
-  await start($, on, [], {}, LATER)
+  await start($, on, [], {}, AT_LAST)
   const ran = await $.command.run({ ...command, args: 'help' })
-  expect(ran.text).toMatch(/Costumes: .*new year, pirate, astronaut, detective, cupid, bouncy, turbo bouncy, comet, robber, shadow, sugar bow, night owl, gecko, easter bunny, one-eye\nColors/)
+  expect(ran.text).toMatch(/Costumes: .*new year, pirate, astronaut, detective, cupid, bouncy, turbo bouncy, comet, robber, shadow, sugar bow, night owl, gecko, easter bunny, one-eye, chef, gardener, dragon, knight, bee, robot, wizard, firefighter, cactus, alien, diver, ice cream, shark, pumpkin, ghost, penguin\nColors/)
+})
+
+test('at his pot he has no laptop, and nothing of his things leaves the picture', () => {
+  const has = (all: readonly { color: string }[]): boolean => all.some(one => one.color === '#5d6a84')
+  expect(has(dress('koch', scene('work', 0), 0, 'work'))).toBe(false)
+  expect(has(dress('koch', scene('work', 0), 0))).toBe(true)
+  expect(has(dress('drache', scene('work', 0), 0, 'work'))).toBe(true)
+  for (const name of ['hai', 'feuerwehr', 'zauberer', 'kuerbis', 'drache', 'biene'] as const) {
+    for (const tick of [0, 1, 2, 3]) {
+      for (const one of dress(name, scene('cheer', tick), tick, 'cheer')) {
+        expect(one.y >= 0 && one.y + one.h <= 44 && one.x >= 0 && one.x + one.w <= 56).toBe(true)
+      }
+    }
+  }
+})
+
+test('his helpers carry the things of his costume too', () => {
+  const surface = { elements: { Box: 'Box' }, state: undefined, setState() {}, every() {}, isMotionReduced: true }
+  for (const mood of ['work', 'cheer', 'shock'] as const) {
+    const drawn = (Mini as any)({ mood, costume: 'kaktus', slot: 0 }, surface)
+    const colors = drawn.children.flat().map((one: any) => one.props.backgroundColor)
+    expect(colors).toEqual(dress('kaktus', scene(mood, 0), 0, mood).map(one => one.color))
+    expect(colors.length).not.toBe(dress('kaktus', scene(mood, 0), 0).length)
+  }
 })
 
 const LEARNED = [

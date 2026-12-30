@@ -51,7 +51,7 @@ const Mini: ClientModule<
 
   return (
     <Box width={COLUMNS / 2} height={ROWS / 2}>
-      {(size === 0 ? [] : dress(costume, scene(mood, tick), tick)).map(one => {
+      {(size === 0 ? [] : dress(costume, scene(mood, tick), tick, mood)).map(one => {
         const left = WIDTH + (one.x - WIDTH) * size
         const top = 2 * HEIGHT + (one.y - 2 * HEIGHT) * size
 
