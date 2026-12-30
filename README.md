@@ -102,7 +102,7 @@ New in 0.20.1, in the Mac app and the Windows app. **Press and hold him for a mo
 
 There are **Original**, **Math**, **Mechanic**, **Van Gogh** and **Code**. Clawd remembers your choice.
 
-**Seventeen more come by themselves** on December 22, 24 and 30, on January 1, 5 and 9, on February 14, 15, 16, 17 and 26, on March 5, 12, 19 and 26 and on April 2. You do not need another update for them: from that day on they are in his menu.
+**Thirty-three more come by themselves** on December 22, 24 and 30, on January 1, 5 and 9, on February 14, 15, 16, 17 and 26, on March 5, 12, 19 and 26, on April 2, then every Friday from April 9 to July 2, on October 15 and 22 and on December 3, 2027. You do not need another update for them: from that day on they are in his menu.
 
 ![Clawd in blue, green, pink, purple, teal, gold and diamond](farben.gif)
 
